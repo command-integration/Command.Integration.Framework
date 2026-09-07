@@ -361,11 +361,11 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             // 4. get the mock client bridge
             var clientBridge = Provider.GetRequiredService<ClientBridge>();
 
-            // 5. run it throgh the configurator
+            // 5. run it through the configurator
             var configurator = Provider.GetRequiredService<IConfigurator<ClientBridge>>();
             configurator.Configure(clientBridge);
 
-            // 5. varify the received message was the expected one
+            // 5. verify the received message was the expected one
             Assert.NotNull(actual);
             Assert.Equal(expected.MaximumSequenceLength, actual.MaximumSequenceLength);
             Assert.Equal(expected.StartState, actual.StartState);
