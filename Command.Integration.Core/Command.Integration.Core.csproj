@@ -1,0 +1,40 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Bridge\Transformers\**" />
+    <Compile Remove="Configuration\**" />
+    <Compile Remove="Wrap\**" />
+    <EmbeddedResource Remove="Bridge\Transformers\**" />
+    <EmbeddedResource Remove="Configuration\**" />
+    <EmbeddedResource Remove="Wrap\**" />
+    <None Remove="Bridge\Transformers\**" />
+    <None Remove="Configuration\**" />
+    <None Remove="Wrap\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Extensions\MethodParametersRecord.cs" />
+    <Compile Remove="Interceptor\Implementation\SimpleInterceptorConfigurator.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Bridge\gytjkkid.oqz~" />
+    <None Remove="Mapper\MappingFactory\IDelegateExecutor.cs~RF8a20b7.TMP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Castle.Core" Version="5.2.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ErrorManagement\ErrorManagement.csproj" />
+  </ItemGroup>
+
+</Project>
