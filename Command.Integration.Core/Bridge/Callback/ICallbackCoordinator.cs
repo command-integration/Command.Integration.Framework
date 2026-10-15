@@ -13,34 +13,43 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.DTO;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Callback
 {
     public interface ICallbackCoordinator
+        : IModule
     {
-        void Subscribe<TTargetDelegate>(
-            string eventId,
-            MethodCallExpression callMethod,
-            Delegate callback)
-        where TTargetDelegate : Delegate;
+        void Subscribe<TEvent, TEventDelegate, TListener, TRoutingData>(
+            Expression<Func<TEvent, TEventDelegate>> eventMethod,
+            Expression<Func<TListener, TEventDelegate>> callbackMethod,
+            TListener? listener,
+            Expression<
+                Func<TEvent, Func<object?[], TRoutingData>>> routingMethod,
+            TRoutingData route)
+        where TEvent : class, IDomainElement
+        where TListener : class
+        where TEventDelegate : Delegate;
 
-        void Subscribe(
-            string eventId,
-            MethodCallExpression methodCall,
-            Action callback,
-            TransitionStage eventType = TransitionStage.Transition);
-        void Unsubscribe(string eventId, MethodCallExpression methodCall, 
-            Delegate callback);
-    }
+        void Subscribe<TEvent, TState, TTransition, TListener, TCallbackDelegate>(
+        Expression<Func<TState, TTransition>> eventMethod,
+        Expression<Func<TListener, TCallbackDelegate>> callbackMethod,
+        TListener? listener)
+        where TEvent : IDomainElement
+        where TState : class, IState
+        where TListener : class
+        where TTransition : Delegate
+        where TCallbackDelegate : Delegate;
 
-    public interface ICallbackCoordinatorInternal
-    {
-        void Dispatch(
-            MethodCallExpression expression, //event metadata
-            string eventId,
-            object?[] payload 
-        );
+        void Subscribe<TEvent, TEventDelegate, TListener>(
+            Expression<Func<TEvent, TEventDelegate>> eventMethod,
+            Expression<Func<TListener, TEventDelegate>> callbackMethod,
+            TListener? listener)
+        where TEvent : class, IDomainElement
+        where TListener : class
+        where TEventDelegate : Delegate;
+
+        void Unsubscribe(
+            MethodCallExpression callbackMethod);
     }
 }

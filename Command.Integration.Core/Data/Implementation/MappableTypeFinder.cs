@@ -17,7 +17,6 @@ using System.Linq.Expressions;
 using System.Reflection;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
-using ErrorManagement;
 
 namespace Command.Integration.Core.Data.Implementation
 {
@@ -27,10 +26,13 @@ namespace Command.Integration.Core.Data.Implementation
         public bool FindDataTypeFactory(IDataStoreContext context, 
             MethodInfo source, out MethodToDataFactoryMapping? dataFactoryMap)
         {
-            ErrorManagementExtension.Create()
-                .When(() => source == null)
-                .Notify(ERRORS.IS_REQUIRED, nameof(source))
-                .Throw<ArgumentException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => source == null)
+            //    .Notify(ERRORS.IS_REQUIRED, nameof(source))
+            //    .Throw<ArgumentException>();
+
+            var nameService = context.GetNameService();
+            var dataTypeName = nameService.CreateName(source);
 
             var methodParams = source.GetParameters()
                 .Select((p, idx) => new { p.ParameterType, p.Name, OriginalIndex = idx })
@@ -39,6 +41,13 @@ namespace Command.Integration.Core.Data.Implementation
             // scan registered records 
             var dataTypes = context.GetDataTypes(
                 (int ctorParamsCount) => ctorParamsCount == source.GetParameters().Length);
+
+            if (!dataTypes.Any())
+            {
+                dataFactoryMap = null;
+                return false;
+            }
+
             Type? matchingType = null;
             ConstructorInfo? matchingCtor = null;
             ParameterInfo[]? matchingCtorParameters = null;
@@ -145,6 +154,7 @@ namespace Command.Integration.Core.Data.Implementation
                 presenter,
                 [.. permutationMap!.Select(idx => methodParams[idx].Name!)],
                 matchingType);
+            context.Store(dataTypeName, dataFactoryMap);
             return true;
         }
     }

@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core.DTO;
-using ErrorManagement;
 
 namespace Command.Integration.Core.Data.Implementation
 {
@@ -39,10 +38,10 @@ namespace Command.Integration.Core.Data.Implementation
         public event EventHandler<CommandDataEventArgs<TData>>? Consumed;
         public TData? Consume(string consumer)
         {
-            ErrorManagementExtension.Create()
-                .When(() => !_queue.Any())
-                .Notify(ERRORS.EMPTY_COLLECTION, GetType().GetFullName())
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => !_queue.Any())
+            //    .Notify(ERRORS.EMPTY_COLLECTION, GetType().GetFullName())
+            //    .Throw<InvalidOperationException>();
             var entry = _queue.Dequeue();
             Consumed?.Invoke(this, new CommandDataEventArgs<TData>(
                 entry.Data, entry.Token, consumer));

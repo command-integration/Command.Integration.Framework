@@ -23,14 +23,14 @@ namespace Command.Integration.Core.Mapper.DataMapping
         object Map(object source, Type targetType );
 
     }
-    public interface IRecordMapper : IMapper
+    public interface IRecordMapper : IMapper, IModule
     {
         TTarget Map<TSource, TTarget>(
             TSource source, 
             Expression<Func<TSource,TTarget>> lambda);
     }
 
-    public interface IMappingManager : IMapper
+    public interface IMappingManager : IMapper, IModule
 
     {
         TTarget Map<TSource, TTarget>(TSource source);

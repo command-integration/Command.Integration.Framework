@@ -18,13 +18,11 @@ using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using Command.Integration.Workflow.Utility;
+using Command.Integration.Core.Utility;
 using Command.Integration.Workflow.DTO;
-using ErrorManagement;
+using Command.Integration.Workflow.Utility;
 using Stateless;
 using System.Linq.Expressions;
-using static Command.Integration.Workflow.Bridge.Implementation.WorkflowDomain;
-using Command.Integration.Core.Utility;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
 {
@@ -34,28 +32,26 @@ namespace Command.Integration.Workflow.Bridge.Implementation
     {        
         private readonly ManualResetEvent _resetEvent = new(false);
         private bool _isSignaled = false;
-        public void TransitionCompleted(MachineTransition transition)
+        public void TransitionCompleted(MethodCallExpression transition)
         {
             _isSignaled = true;
             _resetEvent.Set();
         }
-        
-        public void InternalTransition()
-        {
-            _isSignaled = true;
-            _resetEvent.Set();
-        }
+
         public FSMOutput Process(IDataChannel<FSMInput> channel)
         {
 
-            // check the provided channel is valid
-            ErrorManagementExtension.Create()
-                .When(() => channel == null || channel!.Count == 0)
-                .Notify(ERRORS.EMPTY_COLLECTION, "of FSMInput")
-                .Throw<InvalidOperationException>();
+            //// check the provided channel is valid
+            //ErrorManagementExtension.Create()
+            //    .When(() => channel == null || channel!.Count == 0)
+            //    .Notify(ERRORS.EMPTY_COLLECTION, "of FSMInput")
+            //    .Throw<InvalidOperationException>();
 
             string? currentState = null; 
             var terminalHandler = context.GetTerminationHandler();
+            
+            // get the underlying state machine fired
+            IStatelessDriver driver = context.GetStatelessDriver();
             
             while (channel.Count > 0)
             {
@@ -68,8 +64,6 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                 {
                     _isSignaled = false;
 
-                    // get the underlying state machine fired
-                    IStatelessDriver driver = context.GetStatelessDriver();
                     if (driver.CanFire(context, trigger))
                     {
                         //_resetEvent.Reset();
@@ -77,7 +71,9 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                     }
                     else
                     {
-                        return terminalHandler.CreateInvalidSequenceTerminal(context, fsmInput!);
+                        var fsmOutput = terminalHandler.CreateInvalidSequenceTerminal(context, fsmInput!);
+                        CurrentState = StartState;
+                        return fsmOutput;
                     }
 
                     //if (!_isSignaled)
@@ -89,31 +85,36 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                 }
                 else
                 {
-                    return terminalHandler.CreateInvalidTokenOutput(context, fsmInput!);
+                    var fsmOutput = terminalHandler.CreateInvalidTokenOutput(context, fsmInput!);
+                    CurrentState = StartState;
+                    return fsmOutput;
                 }
             }
 
-            
-            // At this (only at this point) we have arived at a terminal state
-            return terminalHandler.CreateTerminalState(context, currentState);
+
+            // At this (only at this point) we have arrived at a terminal state
+            var terminalObject = terminalHandler.CreateTerminalState(context, 
+                driver.GetCurrentState(context));
+            CurrentState = StartState;
+            return terminalObject;
         }
 
 
         public virtual void Configure(ConfigurationSetting configSettings)
         {
 
-            // service that provides a unique name accross the frameowrk
+            // service that provides a unique name across the framework
             var nameService = context.GetNameService();
 
             // extracting the workflow configuration data
             var data = (WorkflowConfigurationData)configSettings;
 
-            // exteract terminal states and store the array into the context
+            // extract terminal states and store the array into the context
             // for handlers to access them
             var terminalStates = data.TerminalStates;
             context.SetResource(data.TerminalStates);
 
-            // obtain states from stateconfiguration data and create tuples
+            // obtain states from state configuration data and create tuples
             // matching them with their names
             var statesAndTypes = ((Type[])[.. data.NonTerminalStates, .. data.TerminalStates])
                 .Select(t =>
@@ -124,9 +125,13 @@ namespace Command.Integration.Workflow.Bridge.Implementation
 
             // create and store the mapping function: Func<Type,string> and
             // Func<string,Type> and store them to context
-            CreateMappers(statesAndTypes);
+            CreateMappers(
+                (statesAndTypes.Select(item=>KeyValuePair.Create(item.type,item.state)).ToDictionary(),
+                statesAndTypes.Select(item=>KeyValuePair.Create(item.state,item.type)).ToDictionary()));
 
-            // obtain MethodCallExpressions from triggerconfigurations and create
+
+
+            // obtain MethodCallExpressions from trigger configurations and create
             // tuples matching them with their names
             var triggersAndCalls = data.Triggers.Select(c =>
             {
@@ -137,14 +142,17 @@ namespace Command.Integration.Workflow.Bridge.Implementation
 
             // create and store the mapping functions:
             // Func<MethodCallExpression,string> and Func<string,MethodCallExpression>
-            CreateMappers(triggersAndCalls);
+            CreateMappers<MethodCallExpression>(
+                (triggersAndCalls.Select(item=>KeyValuePair.Create(item.call, item.trigger))
+                    .ToDictionary(new MethodCallExpressionSemanticComparer()),
+                triggersAndCalls.Select(item=>KeyValuePair.Create(item.trigger, item.call)).ToDictionary()));
 
             // store triggers to the context
             context.SetResource(data.TriggerConfigurations);
 
             // load required inter fluent-interface, state-machine maps
             var stateMap = context.GetResource<Func<Type, string>>()!;
-            var triggerMap = context.GetResource<Func<MethodCallExpression, string>>();
+            var triggerMap = context.GetResource<Func<MethodCallExpression, string>>()!;
             var inverseTriggerMap = context.GetResource<
                 Func<string, MethodCallExpression>>()!;
 
@@ -157,304 +165,152 @@ namespace Command.Integration.Workflow.Bridge.Implementation
 
             // use state map to convert startState(IState type) to its stateless
             // representation
-            var startState = stateMap(data.StartState);
-
-            //  A1. Create the state machine configured with its start statestore
-            //  to state for event configuration handler to work on it
-            var machine = new StateMachine<string, string>(startState);
+            StartState = stateMap(data.StartState);
+            //  A1. Create the state machine configured with its start state
+            //  and store it to service bridge context for event configuration handler
+            //  to work on it
+            CurrentState = StartState;
+            var machine = new StateMachine<string, string>(() => CurrentState, s => CurrentState = s);
 
             //  store machine for handlers to get access to it
             context.SetResource(machine);
 
-            //  B1. acquire the event configuration handler responsible for dynamic
-            //  wiring up client defined callbacks to stateless events
-            var eventConfigurationHandler = context.GetEventConfigurationHandler();
-
-            //  B2. configure OnTransitioned callback, 
-            if (data.OnTransitioned != null)
-            {
-                var sink = context.GetConfigurationEvent<OnTransitioned>();
-                eventConfigurationHandler.Configure(context, sink);
-            }
-
-            //  B3. configure OnTransitionCompleted callback, since the service bridge
-            //      is hooking a callback we always need the callback to be available
-            var transitionCompletedSink = context
-                .GetConfigurationEvent<OnTransitionCompleted>();
-            eventConfigurationHandler.Configure(context, transitionCompletedSink);
-
+            context.SetModuleName(data.ModuleName);
             //  B4. create transition metadata to use for event sequence management.
             //      Note: event sequence is the steps stateless undertake in response to
             //      a trigger being fired. (1) The current state is exited (firing 
             //      up the exit set of events). (2) transition is undertaken (firing
-            //      up the internal tranision set of events). (3) the next state is
+            //      up the internal transition set of events). (3) the next state is
             //      entered (firing up the enter set of events. Each of this steps could
             //      remain unobserved if no event is configured in the stage.
             //      The transition metadata represents this decision making information
 
-            //  remember states that have been statically configured (events common for
-            //  all transitions should be configured once
-            var visitedDepartureStates = new List<Type>();
-            var visitedDestinationStates = new List<Type>();
-            foreach(var trigger in data.TriggerConfigurations)
+            var transitionFilter = context.GetReentryTransitionFilter();
+
+            // Set the global event callbacks
+            machine.OnTransitioned(transitionFilter.OnTransitioned);
+            machine.OnTransitionCompleted(transitionFilter.OnTransitionCompleted);
+
+            // Set the transition event callbacks
+            foreach (var transition in data.TriggerConfigurations)
             {
                 // identify states associated with the transition
-                var departureConfig = data.StateConfigurations.SingleOrDefault(
-                    s => s.State == trigger.Trigger.Object!.Type)!;
+                var trigger = triggerMap(transition.Trigger);
+                var departureState = stateMap(transition.Trigger.Object!.Type)!;
+                var destinationState = stateMap(transition.Trigger.Method.ReturnType);
 
-                // identify substates of the departure state
-                Type[] substates = [..data.StateConfigurations
-                    .Where(config => config.SubstateOf == departureConfig.State)
-                    .Select(config => config.State)];
-
-                // identify the destination of the transition
-                var destinationConfig = data.StateConfigurations.SingleOrDefault(
-                    s => s.State == trigger.Trigger.Method.ReturnType)!;
 
                 // determine the transition type:
-                var transitionType = WorkflowBridgeHelpers.ComputeTransitionType(trigger);
+                var transitionType = WorkflowBridgeHelpers.ComputeTransitionType(transition);
 
-                /// TODO: elaborate on a guard evaluation mechanism
-
-                //  determine if tranistion is regular and there are exit events
-                //  configured for the departure state exit
-                var hasExitStage = (transitionType & TransitionType.Regular)
-                    == TransitionType.Regular
-                    && (!substates.Contains(destinationConfig.State))
-                    && (departureConfig.OnExit  || departureConfig.OnExitWP);
-
-                //  determine if transition is internal and there are internal events
-                //  configured for the transition
-                var hasTransitionStage = (transitionType & TransitionType.Internal)
-                    == TransitionType.Internal
-                    && (trigger.OnTransition || trigger.OnTransitionWP);
-
-
-                //  determine if transition is regular and there are entry events
-                //  configured for the destination state
-                var hasEnterStage = (transitionType & TransitionType.Regular)
-                    == TransitionType.Regular
-
-                    ///TODO: the exclusion should also contain ansestors of substate relation
-                    && departureConfig.SubstateOf != destinationConfig.State
-                    && (destinationConfig.OnEntry || destinationConfig.OnEntryWP
-                        || destinationConfig.OnEntryFrom.Any() 
-                        || destinationConfig.OnEntryFromWP.Any());
-
-                var hasPayload = (transitionType & TransitionType.Payload)
-                    == TransitionType.Payload;
-
-                //  use a queue to represent the current transition stage:
-                //  The composite Converter move to next stage
-                //  by dequeueing the current stage and enqueueing it
-                Queue<TransitionStage> transitionStageQueue = [];
-                if (hasExitStage)
+                // configure the transition
+                Action apply = transitionType switch
                 {
-                    transitionStageQueue.Enqueue(TransitionStage.Exit);
-                    if(!visitedDepartureStates.Contains(departureConfig.State))
+                    TransitionType.Regular => () =>
                     {
-                        ConfigureDepartureState(
-                        eventConfigurationHandler,
-                            departureConfig,
-                            stateMap(departureConfig.State),
-                            hasPayload);
-                        visitedDepartureStates.Add(departureConfig.State);
-                    }
-                }
-                if (hasTransitionStage)
-                {
-                    transitionStageQueue.Enqueue(TransitionStage.Transition);
-                    ConfigureTransition(stateMap!(destinationConfig.State), 
-                        triggerMap!(trigger.Trigger), trigger, 
-                        destinationConfig, transitionType);
-                }
-                if (hasEnterStage)
-                {
-                    transitionStageQueue.Enqueue(TransitionStage.Enter);
-                    if(!visitedDestinationStates.Contains(destinationConfig.State))
+                        machine.Configure(departureState)
+                            .Permit(trigger, destinationState);
+                        machine.Configure(destinationState)
+                            .OnEntryFrom(trigger, transitionFilter.OnEntryFrom);
+                        
+                    },
+
+                    TransitionType.Regular | TransitionType.Guarded => () =>
                     {
-                        ConfigureDestinationStates(
-                            eventConfigurationHandler,
-                            destinationConfig, stateMap(destinationConfig.State));
-                        visitedDestinationStates.Add(destinationConfig.State);
-                    }
-                }
+                        machine.Configure(departureState)
+                            .PermitIf(trigger, destinationState, transition.Guard!);
+                        machine.Configure(destinationState)
+                            .OnEntryFrom(trigger, transitionFilter.OnEntryFrom);
+                    },
 
-                //  store the metadata to context
-                var transition = triggerMap!(trigger.Trigger);
-                context.SetTransitionMetadata(transition, transitionType, transitionStageQueue);
+                    TransitionType.Internal => () =>
+                    {
+                        machine.Configure(departureState).PermitReentry(trigger);
+                        var subStates = data.StateConfigurations
+                            .Where(c => c.SubStateOf
+                                == transition.Trigger.Method.ReturnType)
+                            .Select(c=>stateMap(c.State));
+                        if (subStates.Any())
+                        {
+                            foreach(var subState in subStates)
+                            {
+                                machine.Configure(subState).PermitReentry(trigger);
+                            }
+                        }
+                    },
 
-                //  configure the state machine with the trigger
-                var machineStateConfiguration = machine.Configure(stateMap(departureConfig.State));
+                    TransitionType.Internal | TransitionType.Guarded => () =>
+                    {
+                        machine.Configure(departureState).PermitReentryIf(trigger);
 
-                if(transitionType == (TransitionType.Regular | TransitionType.Guarded))
-                {
-                    machineStateConfiguration.PermitIf(
-                        triggerMap(trigger.Trigger),
-                        stateMap(destinationConfig.State),
-                        new Tuple<Func<bool>, string>(trigger.Guard,string.Empty));
-                }
-                else if(transitionType == TransitionType.Regular)
-                {
-                    machineStateConfiguration.Permit(
-                        triggerMap(trigger.Trigger),
-                        stateMap(destinationConfig.State));
-                }
+                        var subStates = data.StateConfigurations
+                            .Where(c => c.SubStateOf
+                                == transition.Trigger.Method.ReturnType)
+                            .Select(c => stateMap(c.State));
+                        if (subStates.Any())
+                        {
+                            foreach (var subState in subStates)
+                            {
+                                machine.Configure(subState).PermitReentryIf(trigger);
+                            }
+                        }
+                    },
+
+                    _ => throw new NotSupportedException()
+
+                };
+                apply();
             }
+
+            // configure state events
             foreach (var stateConfigurationData in data.StateConfigurations)
             {
                 // convert state representation from fluent to stateless
                 var state = stateMap(stateConfigurationData.State);
+                machine.Configure(state)
+                    .OnActivate(transitionFilter.OnActivate)
+                    .OnDeactivate(transitionFilter.OnDeactivate)
+                    .OnExit(transitionFilter.OnExit)
+                    .OnEntry(transitionFilter.OnEntry);
 
-                //  A2. if the substate of another state
-                if (stateConfigurationData.SubstateOf != null)
+                //  A2. if the subState of another state
+                if (stateConfigurationData.SubStateOf != null)
                 {
-                    string substate = stateMap(stateConfigurationData.SubstateOf);
-                    machine.Configure(state).SubstateOf(substate);
+                    string subState = stateMap(stateConfigurationData.SubStateOf);
+                    machine.Configure(state).SubstateOf(subState);
                 }
 
             }
-
-            //  B8. all posiible events are accounted for. Time to actually configure them
-            eventConfigurationHandler.Configure(context, context.GetStateWNPComposite());
-            eventConfigurationHandler.Configure(context, context.GetStateWPComposite());
-            eventConfigurationHandler.Configure(context, context.GetTransitionWNPComposite());
-            eventConfigurationHandler.Configure(context, context.GetTransitionWPComposite());
-            eventConfigurationHandler.Configure(context, context.GetEntryFromWNPComposite());
-            eventConfigurationHandler.Configure(context, context.GetEntryFromWPComposite());
 
             //  B9. Finally some utility call backs to this workflow
             ICallbackCoordinator coordinator = context.GetCallbackCoordinator();
 
             //  B10. hook the transition completed callback for regular transitions
-            coordinator.Subscribe<Action<MachineTransition>>(
-                WorkflowDomain.OnTransitionCompleted.EVENT_NAME,
-                WorkflowDomain.TransitionCompleted, 
-                this.TransitionCompleted);
-
-            ////  B11. hook the respective internal transitions for reentrant transitions
-            //List<MethodCallExpression> reentrantTransitions = [..data.TriggerConfigurations
-            //    .Where(t=>t.Trigger.Object!.Type == t.Trigger.Method.ReturnType)
-            //    .Select(t=>t.Trigger)];
-            //coordinator.Subscribe<Action>(
-            //    WorkflowDomain.TransitionWNP.OnInternal.EVENT_NAME,
-            //    WorkflowDomain.TransitionLess,
-            //    this.InternalTransition);
-            //reentrantTransitions.ForEach(t=>coordinator.Subscribe(t,InternalTransition));
-        }
-
-        private void ConfigureTransition(string state, string transition, 
-            TriggerConfigurationData trigger, 
-            StateConfigurationData destinationConfig, TransitionType transitionType)
-        {
-            Action apply = transitionType switch
-            {
-                TransitionType.Regular => () => context.GetEntryFromWNPComposite()
-                    .Add([() => new EntryFromWNP.OnEntryFrom(state, transition)]),
-
-                TransitionType.Regular | TransitionType.Payload => () =>
-                    context.GetEntryFromWPComposite().Add([()=>
-                        new EntryFromWP.OnEntryFromWP(state,transition)]),
-
-                TransitionType.Internal => () => context.GetTransitionWNPComposite()
-                    .Add([() => new TransitionWNP.OnInternal(state,transition)]),
-
-                TransitionType.Internal | TransitionType.Payload => () =>
-                    context.GetTransitionWPComposite().Add([()=>
-                        new TransitionWP.OnInternalWP(state,transition)]),
-
-                TransitionType.Internal | TransitionType.Guarded  => () =>
-                {
-                    if(trigger.GuardWP != null)
-                    {
-                        context.GetStateWNPComposite().Add([() => new TransitionWNP
-                            .OnInternalIf(state,transition,trigger.GuardWP!)]);
-                    }
-                },
-
-                TransitionType.Internal | TransitionType.Guarded 
-                    | TransitionType.Payload => () =>
-                {
-                    if (trigger.GuardWP != null)
-                    {
-                        context.GetTransitionWPComposite().Add([
-                            ()=>new TransitionWP.OnInternalWPIf(
-                                state,transition, trigger.GuardWP!)]); 
-                    }
-                },
-
-                _ => throw new NotSupportedException()
-            };
-            apply();
-        }
-
-        private void ConfigureDepartureState(
-            IEventConfigurationHandler eventConfigurationHandler,
-            StateConfigurationData stateConfigurationData,
-            string state, bool hasPayload)
-        {
-            var stateWNP = context.GetStateWNPComposite();
-            var stateWP = context.GetStateWPComposite();
-
-            if (stateConfigurationData.OnActivate)
-            {
-                stateWNP.Add(() => new StateWNP.OnActivate(state));
-            }
-            if (stateConfigurationData.OnDeactivate)
-            {
-                stateWNP.Add(() => new StateWNP.OnDeactivate(state));
-            }
-            if (stateConfigurationData.OnExit)
-            {
-                if (hasPayload)
-                {
-                    stateWP.Add(() => new StateWP.OnExitWP(state));
-                }
-                else
-                {
-                    stateWNP.Add(() => new StateWNP.OnExit(state));
-                }
-            }
-        }
-
-        private void ConfigureDestinationStates(
-            IEventConfigurationHandler eventConfigurationHandler,
-            StateConfigurationData stateConfigurationData,
-            string state)
-        {
-            var stateWNP = context.GetStateWNPComposite();
-            var stateWP = context.GetStateWPComposite();
-            if (stateConfigurationData.OnEntry)
-            {
-                stateWNP.Add(() => new StateWNP.OnEntry(state));
-            }
-            if (stateConfigurationData.OnEntryWP)
-            {
-                stateWP.Add(() => new StateWP.OnEntryWP(state));
-            }
+            coordinator.Subscribe<
+                WorkflowDomain.OnTransitionCompleted,
+                Action<MethodCallExpression>, 
+                ServiceBridge>(t => t.TransitionCompleted, b=>b.TransitionCompleted, this);
         }
 
         private void CreateMappers<TData>(
-            IEnumerable<(TData data, string name)> dataNameTuples)
+            (Dictionary<TData,string>, Dictionary<string,TData>) dataNameTuples)
             where TData : notnull
         {
             //  1.  create the direct mapping dictionary, construct a mapping
             //      function and store it to the context
-            var directMap = dataNameTuples.
-                Select(s => KeyValuePair.Create(s.data, s.name))
-                .ToDictionary();
+            (var directMap, var inverseMap) = dataNameTuples;
             context.SetResource(
                 BridgeHelpers
                 .CreateMapper(directMap));
 
             //  2.  create the inverse mapping dictionary, construct a mapping
             //      function and store it to the context
-            Dictionary<string, TData> inverseMap = dataNameTuples.
-                Select(s => KeyValuePair.Create(s.name, s.data))
-                .ToDictionary();
             context.SetResource(
                 BridgeHelpers
                 .CreateMapper(inverseMap));
         }
+
+        private string StartState { get; set; }
+        private string CurrentState { get; set; }
     }
 }

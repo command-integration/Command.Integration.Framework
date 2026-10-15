@@ -16,7 +16,6 @@
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using ErrorManagement;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -30,12 +29,12 @@ namespace Command.Integration.Core.Data.Implementation
         {
             MethodToDataFactoryMapping? typeFactoryMap = null;
             IDataTypeFactoryFinder finder = context.GetDataTypeFactoryFinder();
-            ErrorManagementExtension.Create()
-                .When(() => finder.FindDataTypeFactory(
-                    context, method, out typeFactoryMap))
-                .Notify(ERRORS.REGISTERED_RESOURCE,
-                    "Method mapping to data type", method.Name)
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => finder.FindDataTypeFactory(
+            //        context, method, out typeFactoryMap))
+            //    .Notify(ERRORS.REGISTERED_RESOURCE,
+            //        "Method mapping to data type", method.Name)
+            //    .Throw<InvalidOperationException>();
 
             // get dataType generated
             var dataType = GenerateType(context, method);
@@ -60,11 +59,11 @@ namespace Command.Integration.Core.Data.Implementation
             // make sure that this doesn't attempt to generate a duplicate
             // data type, nor does it generate a redundant type because, the
             // method has already been mapped to another type
-            ErrorManagementExtension.Create()
-                .When(() => context.GetDataType(method, out dataType))
-                .Notify(ERRORS.REGISTERED_RESOURCE,
-                    "Method call capturing data", dataTypeName)
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => context.GetDataType(method, out dataType))
+            //    .Notify(ERRORS.REGISTERED_RESOURCE,
+            //        "Method call capturing data", dataTypeName)
+            //    .Throw<InvalidOperationException>();
 
             // generate a new record with dataTypeName, moduleBuilder
             // context creates one if it doesn't exist

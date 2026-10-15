@@ -22,10 +22,12 @@ using Command.Integration.Core.DTO;
 namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeBuilder
+        : IModule
     {
         // we assume that each state's interface methods return a type outside the 
         // the input language's set of interfaces (such types are automatically considered to be
         // terminal states.
+        void CreateModule(string ModuleName);
         void Create<TStart>(DiscoveryOption option,
             int maximumSequenceLength = 10)
             where TStart: class,IState;
@@ -39,12 +41,9 @@ namespace Command.Integration.Core.Bridge.Builder
         IBridgeBuilder AddTerminalState<TData>();
         IBridgeBuilder AddTerminalState();
         IBridgeBuilder SetMaximumSequenceLength(int maximumSequenceLength);
-        IBridgeBuilder OnTransitioned();
-        IBridgeBuilder OnTransitionCompleted();
+        IBridgeBuilder Guard(Func<bool> condition);
         IBridgeStateBuilder<TInterface> ConfigureState<TInterface>()
             where TInterface : class, IState;
         IBridgeTriggerBuilder ConfigureTransition();
-        IBridgeTerminalStateBuilder ConfigureTerminalState();
-        IBridgeTerminalStateBuilder<TData> ConfigureTerminalState<TData>();
     }
 }

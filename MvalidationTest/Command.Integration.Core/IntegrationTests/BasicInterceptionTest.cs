@@ -21,6 +21,8 @@ using MvalidationTest.TestSetup;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.Proxy;
 using MvalidationTest.Command.Integration.Core;
+using Command.Integration.Environment.Extensions;
+using ErrorManagement.Extensions;
 
 namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
 {
@@ -37,8 +39,10 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
             services.AddCoreNameStoreServices();
             services.AddCoreDataContextServices();
             services.AddCoreDataStoreServices();
-            services.AddCoreProxyService();
+            services.AddCoreProxyServices();
             services.AddTransient<IUserRegister, UserRegister>();
+            services.AddValidationEnvironment();
+            services.AddExceptionalConditionServices();
         }
 
         protected override void ReplaceServices(ServiceCollection services)
@@ -54,7 +58,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
 
         // plan - compel the system to generate a proxy object, which leads
         // the generation of data classes handling calls from the proxy,
-        // the  proxy-store is respensible for generating proxies
+        // the  proxy-store is responsible for generating proxies
         // test case steps
         // 1. acquire the IProxyStore service
         // 2. call the CreateProxy<TService>(service, InterceptionType)

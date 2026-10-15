@@ -13,7 +13,6 @@
 // limitations under the License.
 //
 
-using ErrorManagement;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -22,18 +21,25 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
     internal class MappingBuilder<TTarget, TSource>
         : IMappingBuilder<TTarget,TSource>
     {
+        // mapping is established b/n the names of the constructor parameters of 
+        // of the target record and the properties provided in the mapping dictionary
+        // while the corresponding parameter type and property type are convertible
         public Expression<Func<TSource,TTarget>>? CreateMappingLambda(
             IMappingContext context,
             ConstructorInfo constructor,
             Dictionary<string,PropertyInfo> mapping)
         {
-            // check if the proposed mapping is surjective
-            // property types are convertible to constructor parameters
+            // check if the proposed mapping is surjective, i.e., one represents
+            // a permutation of the other, as well as property types are convertible
+            // to constructor parameters
             ValidateMapping(constructor, mapping);
 
-            //create constructor arguments to be used for creating
-            //the target object. 
+            //  create constructor arguments to be used for creating
+            //  the target object. 
             var sourceParameter = Expression.Parameter(typeof(TSource), "source");
+
+            //  identify the permutation that maps properties of the source type
+            //  to parameters of the constructor
             var targetArguments = constructor!.GetParameters()
                 .Select(p =>
                 {
@@ -52,13 +58,13 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
                 });
 
             // create a new NewExpression, to create the target
-            // object, from the source object given the source parameter
+            // object (the target record), from the source object of the the source generic argument
+            // type
             var newTargetExpression = Expression.New(
                 constructor,
                 targetArguments);
 
             // and a new lambda expression to replace the old in the context
-
             return Expression.Lambda<Func<TSource, TTarget>>(
                 newTargetExpression, sourceParameter);
         }
@@ -76,12 +82,12 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
             bool isComplete = parameters.All(
                 p => mappings.ContainsKey(p.Name!));
 
-            ErrorManagementExtension.Create()
-                .When(() => !isComplete)
-                .Notify(ERRORS.DOESNOT_CONTAIN, nameof(mappings),
-                    "all the arguments of the primary constructor for " +
-                    $"{typeof(TTarget).GetFullName()}")
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => !isComplete)
+            //    .Notify(ERRORS.DOESNOT_CONTAIN, nameof(mappings),
+            //        "all the arguments of the primary constructor for " +
+            //        $"{typeof(TTarget).GetFullName()}")
+            //    .Throw<InvalidOperationException>();
 
             // now check if the mapped source property is convertible to
             // its matching target property
@@ -91,7 +97,7 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
                 var to = p.ParameterType;
                 var assignable = to.IsAssignableFrom(from);
 
-                // may be convertable
+                // may be convertible
                 if (!assignable)
                 {
                     try
@@ -107,11 +113,11 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
                 return assignable;
             });
 
-            ErrorManagementExtension.Create()
-                .When(() => !convertible)
-                .Notify("Not all mapped properties could be assigned/converted " +
-                    "to the matched constructor argument.")
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => !convertible)
+            //    .Notify("Not all mapped properties could be assigned/converted " +
+            //        "to the matched constructor argument.")
+            //    .Throw<InvalidOperationException>();
         }
     }
 }

@@ -40,13 +40,34 @@ namespace Command.Integration.Core.Builder.Implementation
         public TProduct Build<TIProduct, TProduct>()
             where TProduct : class, TIProduct,IConfigurable
         {
+            // 1. Ask DI directly for the configurator tied to this concrete product type
+            var configurator = serviceProvider.GetRequiredService<IConfigurator<TProduct>>();
+
+            return Build<TIProduct, TProduct>(configurator);
+        }
+
+        /// <summary>
+        /// obtains a product from the productFactory and if the product
+        /// is configurable it delegates configuration to the configurator
+        /// </summary>
+        /// <returns>complex implementation of a service </returns>
+
+        public TProduct Build<TIProduct, TProduct>(string settingId)
+            where TProduct : class, TIProduct,IConfigurable
+        {
+            // 1. Ask DI directly for the configurator tied to this concrete product type
+            var configurator = serviceProvider.GetRequiredKeyedService<IConfigurator<TProduct>>(settingId);
+
+            return Build<TIProduct, TProduct>(configurator);
+        }
+
+        private TProduct Build<TIProduct, TProduct>(IConfigurator<TProduct> configurator)
+            where TProduct : class, TIProduct,IConfigurable
+        {
             // 1. Instantiate the completely blank concrete instance
             TProduct blankProduct = ActivatorUtilities.CreateInstance<TProduct>(serviceProvider);
 
-            // 2. Ask DI directly for the configurator tied to this concrete product type
-            var configurator = serviceProvider.GetService<IConfigurator<TProduct>>();
-
-            // 3. If a configurator is registered in infrastructure, run it
+            // 2. If a configurator is registered in infrastructure, run it
             configurator?.Configure(blankProduct);
 
             return blankProduct;

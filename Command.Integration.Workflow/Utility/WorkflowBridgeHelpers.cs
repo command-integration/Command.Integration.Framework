@@ -26,22 +26,11 @@ namespace Command.Integration.Workflow.Utility
             var methodCall = transition.Trigger;
             var state = methodCall.Object!.Type;
             var destination = methodCall.Method.ReturnType;
-            var transitionType = TransitionType.Regular;
-            if (state == destination)
-            {
-                transitionType = TransitionType.Internal;
-            }
-            if (((transitionType & TransitionType.Regular) == TransitionType.Regular
-                    && transition.Guard != null)
-                || ((transitionType & TransitionType.Internal) == TransitionType.Internal
-                    && transition.GuardWP != null && (transition.OnTransitionWP || transition.OnTransition)))
+            var transitionType = (state == destination)
+                ? TransitionType.Internal : TransitionType.Regular;
+            if (transition.Guard != null)
             {
                 transitionType |= TransitionType.Guarded;
-            }
-            if ((transitionType & TransitionType.Internal) == TransitionType.Internal
-                    && transition.OnTransitionWP)
-            {
-                transitionType |= TransitionType.Payload;
             }
             return transitionType;
         }

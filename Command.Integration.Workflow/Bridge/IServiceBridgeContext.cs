@@ -19,11 +19,8 @@ using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Mapper.MappingFactory;
 using Command.Integration.Core.NameService;
 using Command.Integration.Workflow.Bridge.EventBase;
-using Command.Integration.Workflow.Bridge.Implementation;
-using Command.Integration.Workflow.DTO;
 
 namespace Command.Integration.Workflow.Bridge
 {
@@ -41,44 +38,52 @@ namespace Command.Integration.Workflow.Bridge
 
         ICommandClock GetCommandClock();
 
-        IDelegateExecutor<TDelegate> GetConfigurationHandler<TDelegate>()
-            where TDelegate : Delegate;
-
-        IEventConfigurationHandler GetEventConfigurationHandler();
-
         ICallbackCoordinatorInternal GetCallbackCoordinatorInternal();
 
-        TEvent GetConfigurationEvent<TEvent>() where TEvent : notnull;
+        IStateEventHandler GetOnExit();
 
-        WorkflowDomain.StateWNP GetStateWNPComposite();
-        WorkflowDomain.StateWP GetStateWPComposite();
-        WorkflowDomain.TransitionWNP GetTransitionWNPComposite();
-        WorkflowDomain.TransitionWP GetTransitionWPComposite();
+        IStateEventHandler GetOnEntry();
+
+        ITransitionEventHandler GetOnEntryFrom();
+
+        IStateEventHandler GetOnActivate();
+
+        IStateEventHandler GetOnDeactivate();
+
         IStatelessDriver GetStatelessDriver();
+
         ICallbackCoordinator GetCallbackCoordinator();
-        ComponentEventBase<TTargetDelegate> GetEventHandler<TTargetDelegate>(
-            IEventSinkSource<TTargetDelegate> composite, string componentId) 
-            where TTargetDelegate: Delegate;
-        IEnumerable<string> GetEventHandlerData(Type componentType, string componentId);
-        public IEnumerable<ComponentEventBase<TTargetDelegate>> GetEventHandlers<
-            TTargetDelegate>(IEventSinkSource<TTargetDelegate> composite)
-            where TTargetDelegate : Delegate;
-        void AddEventHandler<TTargetDelegate>(
-            IEventSinkSource<TTargetDelegate> composite,
-            string componentId,
-            ComponentEventBase<TTargetDelegate> handler) where TTargetDelegate : Delegate;
-        object GetEventComposite(Type eventType);
+
         void SetCurrentState(string state);
+
         string GetCurrentState();
+
         void SetCurrentTransition(string state);
-        void SetTransitionMetadata(string transition, TransitionType transitionType, Queue<TransitionStage> transitionStages);
-        TransitionType GetTransitionType(string transition);
+
         string GetCurrentTransition();
-        Queue<TransitionStage> GetTransitionStage(string transition);
-        WorkflowDomain.OnTransitionCompleted GetTTransitionCompleted();
-        WorkflowDomain.OnTransitioned GetTTransitioned();
-        WorkflowDomain.EntryFromWNP GetEntryFromWNPComposite();
-        WorkflowDomain.EntryFromWP GetEntryFromWPComposite();
+
+        ITransitionEventHandler GetOnTransitionCompleted();
+
+        ITransitionEventHandler GetOnTransitioned();
+
+        ITransitionEventHandler GetOnInternal();
+
         IDataStoreService GetDataStoreService();
+
+        IServiceBridgeTerminal GetBridgeTerminal();
+
+        void SetModuleName(string moduleName);
+
+        string GetModuleName();
+
+        IReentryTransitionFilter GetReentryTransitionFilter();
+
+        TransitionStage GetTransitionStage();
+
+        void SetTransitionStage(TransitionStage transitionStage);
+
+        bool GetReentryFlag();
+
+        void SetReentryFlag(bool flag);
     }
 }

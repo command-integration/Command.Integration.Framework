@@ -13,9 +13,10 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Bridge.ClientBridge;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
+using Command.Integration.Core.Extensions;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
@@ -25,42 +26,42 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
     {
         public void HandleInput(
             IClientBridgeContext context, 
-            string stateName, 
-            string transitionName, 
             MethodInfo method, 
             object?[] arguments)
         {
-            // 1.   acquiring the data store service to get the method call captured
-            //      in the appropriate record, which it would push to a data channel
+            // 1.   capture the payload associted with the transition
             IDataStoreService dataService = context.GetDataStoreService();
-            dataService.CaptureMethodCall(method,arguments);
+            var capturedData = dataService.CaptureMethodCallData(method,arguments);
 
-            // 2.    consume the data from the channel the data service uses to store
-            //      the captured data
-            IDataChannel captureChannel = dataService.GetChannel(method)!;
-            object? capturedData = captureChannel.ConsumeDelegate(nameof(IClientBridge));
-
-            // 3.   use the command clock to make a time stamp
+            // assemble a timestamped  FSMInput and push to the input sequence queue
             ICommandClock clock = context.GetCommandClock();
             var timeStamp = clock.GetTime();
+            var stateMap = context.GetStateMap();
+            Func<MethodCallExpression,string> transitionMap = context.GetTransitionMap();
+            var currentState = context.GetCurrentState();
+            string stateName = stateMap(currentState);
+            MethodCallExpression currentTransition = context.GetCurrentTransition();
+            string transitionName = transitionMap(currentTransition);
 
-            // 4.   now we can  creat an FSMInpout record
+            // 4.   now we can  create an FSMInput record
             var fsmInput = new FSMInput(
                 timeStamp,
                 stateName, // the state on which this method has been called
                 transitionName, // the MethodCallExpression name representing the method
                 capturedData);
 
-            // 5.   aquire an FSMInput data channel to store the captured data
-            var fsmInputChannel = dataService.GetChannel<FSMInput>()!;
+            // 5.   obtain an FSMInput data channel to store the captured data
+            var fsmInputChannel = context.GetChannel<FSMInput>()!;
             fsmInputChannel.Produce(fsmInput, nameof(IClientBridge));
         }
 
-        public bool IsLastInput(IClientBridgeContext context, int maximumSequenceLength)
+        public bool DetermineIfLastState(IClientBridgeContext context)
         {
             IDataStoreService dataService = context.GetDataStoreService();
-            var fsmInputChannel = dataService.GetChannel<FSMInput>()!;
-            return fsmInputChannel.Count >= maximumSequenceLength;
+            var fsmInputChannel = context.GetChannel<FSMInput>()!;
+            int maximumSequenceLength = context.GetMaximumSequenceLength();
+            bool sequenceCompleted = fsmInputChannel.Count >= maximumSequenceLength;
+            return sequenceCompleted;
         }
     }
 }

@@ -19,13 +19,10 @@ using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Mapper.MappingFactory;
 using Command.Integration.Core.NameService;
 using Command.Integration.Workflow.Bridge.EventBase;
-using Command.Integration.Workflow.DTO;
 using Microsoft.Extensions.DependencyInjection;
 using Stateless;
-using static Command.Integration.Workflow.Bridge.Implementation.WorkflowDomain;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
 {
@@ -36,18 +33,12 @@ namespace Command.Integration.Workflow.Bridge.Implementation
     {
         private const string STATE = "State";
         private const string TRANSITION = "Transition";
-        private const string TRANSITION_TYPE = "TransitionType";
+        private const string REENTRY_FLAG = "ReentryFlag";
         private const string TRANSITION_STAGE = "TransitionStage";
 
         public ICommandClock GetCommandClock()
         {
             return serviceProvider.GetRequiredService<ICommandClock>();
-        }
-
-        IDelegateExecutor<TDelegate> IServiceBridgeContext
-            .GetConfigurationHandler<TDelegate>()
-        {
-            return serviceProvider.GetRequiredService<IDelegateExecutor<TDelegate>>();
         }
 
         public INameService GetNameService()
@@ -78,44 +69,9 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             }
         }
 
-        public IEventConfigurationHandler GetEventConfigurationHandler()
-        {
-            return serviceProvider.GetRequiredService<IEventConfigurationHandler>();
-        }
-
         public ICallbackCoordinatorInternal GetCallbackCoordinatorInternal()
         {
             return serviceProvider.GetRequiredService<ICallbackCoordinatorInternal>();
-        }
-
-        public TEvent GetConfigurationEvent<TEvent>()
-            where TEvent : notnull
-        {
-            return serviceProvider.GetRequiredService<TEvent>();
-        }
-
-        public WorkflowDomain.StateWNP GetStateWNPComposite()
-        {
-            return serviceProvider.GetRequiredService<
-                WorkflowDomain.StateWNP>();
-        }
-
-        public WorkflowDomain.StateWP GetStateWPComposite()
-        {
-            return serviceProvider.GetRequiredService<
-                WorkflowDomain.StateWP>();
-        }
-
-        public WorkflowDomain.TransitionWNP GetTransitionWNPComposite()
-        {
-            return serviceProvider.GetRequiredService<
-                WorkflowDomain.TransitionWNP>();
-        }
-
-        public WorkflowDomain.TransitionWP GetTransitionWPComposite()
-        {
-            return serviceProvider.GetRequiredService<
-                WorkflowDomain.TransitionWP>();
         }
 
         public IStatelessDriver GetStatelessDriver()
@@ -128,55 +84,10 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             return serviceProvider.GetRequiredService<ICallbackCoordinator>();
         }
 
-        public ComponentEventBase<TTargetDelegate> GetEventHandler<TTargetDelegate>(
-            IEventSinkSource<TTargetDelegate> composite, string componentId)
-            where TTargetDelegate : Delegate
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, ComponentEventBase<TTargetDelegate>>(
-                context, composite.GetType(), componentId)!;
-        }
-
-        public IEnumerable<string> GetEventHandlerData(Type componentType, string componentId)
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetAllSettings<string,string>(context,t=>t.Equals(componentType))
-                .Select(kvp=>kvp.Value);
-        }
-
-        public IEnumerable<ComponentEventBase<TTargetDelegate>> GetEventHandlers<
-            TTargetDelegate>(IEventSinkSource<TTargetDelegate> composite)
-            where TTargetDelegate : Delegate
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetAllSettings<string, ComponentEventBase<TTargetDelegate>>(
-                context, t => t == composite.GetType())
-                .Select(kvp => kvp.Value);
-        }
-
-        public void AddEventHandler<TTargetDelegate>(
-            IEventSinkSource<TTargetDelegate> composite,
-            string componentId, 
-            ComponentEventBase<TTargetDelegate> handler) where TTargetDelegate : Delegate
-        {
-            var settings = context.GetStoredSettings<Type>();
-            if(settings.GetSetting<string,ComponentEventBase<TTargetDelegate>>(context,
-                composite.GetType(), componentId) == null)
-            {
-                settings.CreateSetting(context, composite.GetType(), componentId, handler);
-            }
-            settings.Add<string,string>(context, handler.GetType(), componentId, handler.Data);
-        }
-
-        public object GetEventComposite(Type eventType)
-        {
-            return serviceProvider.GetRequiredService(eventType);
-        }
-
         public void SetCurrentState(string state)
         {
             var settings = context.GetStoredSettings<Type>();
-            settings.CreateSetting<string, string>(
+            settings.Set<string, string>(
                 context,
                 typeof(StateMachine<string, string>),
                 STATE, state);
@@ -185,16 +96,16 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         public string GetCurrentState()
         {
             var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string,string>(
+            return settings.GetSetting<string, string>(
                 context,
-                typeof(StateMachine<string,string>),
+                typeof(StateMachine<string, string>),
                 STATE)!;
         }
 
         public void SetCurrentTransition(string transition)
         {
             var settings = context.GetStoredSettings<Type>();
-            settings.CreateSetting(
+            settings.Set(
                 context,
                 typeof(StateMachine<string, string>),
                 TRANSITION, transition);
@@ -208,51 +119,116 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                 typeof(StateMachine<string, string>),
                 TRANSITION)!;
         }
-        public WorkflowDomain.OnTransitionCompleted GetTTransitionCompleted()
+        public ITransitionEventHandler GetOnTransitionCompleted()
         {
-            return serviceProvider.GetRequiredService<WorkflowDomain.OnTransitionCompleted>();
+            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
+                typeof(WorkflowDomain.OnTransitionCompleted));
         }
 
-        public WorkflowDomain.OnTransitioned GetTTransitioned()
+        public ITransitionEventHandler GetOnTransitioned()
         {
-            return serviceProvider.GetRequiredService<WorkflowDomain.OnTransitioned>();
-        }
-
-        public void SetTransitionMetadata(
-            string transition, TransitionType transitionType, Queue<TransitionStage> transitionStages)
-        {
-            var settings = context.GetStoredSettings<string>();
-            settings.Add(context, transition, TRANSITION_TYPE, transitionType);
-            settings.Add(context, transition, TRANSITION_STAGE, transitionStages);
-        }
-
-        public TransitionType GetTransitionType(string transition)
-        {
-            var settings = context.GetStoredSettings<string>();
-            return settings.GetSetting<string,TransitionType>(
-                context, transition, TRANSITION_TYPE);
-        }
-
-        public Queue<TransitionStage>? GetTransitionStage(string transition)
-        {
-            var settings = context.GetStoredSettings<string>();
-            return settings.GetSetting<string,Queue<TransitionStage>>(
-                context, transition, TRANSITION_STAGE);
-        }
-
-        public WorkflowDomain.EntryFromWNP GetEntryFromWNPComposite()
-        {
-            return serviceProvider.GetRequiredService<EntryFromWNP>();
-        }
-
-        public WorkflowDomain.EntryFromWP GetEntryFromWPComposite()
-        {
-            return serviceProvider.GetRequiredService<EntryFromWP>();
+            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
+                typeof(WorkflowDomain.OnTransitioned));
         }
 
         public IDataStoreService GetDataStoreService()
         {
             return serviceProvider.GetRequiredService<IDataStoreService>();
+        }
+
+        public IServiceBridgeTerminal GetBridgeTerminal()
+        {
+            var moduleName = GetModuleName();
+            return moduleName != null
+                ? serviceProvider.GetRequiredKeyedService<IServiceBridgeTerminal>(
+                    moduleName)
+                : throw new InvalidOperationException(
+                    $"No Module has been defined");
+        }
+
+        public void SetModuleName(string moduleName)
+        {
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set<string, string>(
+                context, typeof(string), BridgeConstants.MODULE_NAME, moduleName);
+        }
+
+        public string GetModuleName()
+        {
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string, string>(
+                context, typeof(string), BridgeConstants.MODULE_NAME)
+                ?? throw new InvalidOperationException(
+                    $"No module was found.");
+        }
+
+        public IReentryTransitionFilter GetReentryTransitionFilter()
+        {
+            return serviceProvider.GetRequiredService<
+                IReentryTransitionFilter>();
+        }
+
+        public IStateEventHandler GetOnExit()
+        {
+            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
+                typeof(WorkflowDomain.OnExit));
+        }
+
+        public IStateEventHandler GetOnEntry()
+        {
+            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
+                typeof(WorkflowDomain.OnEntry));
+        }
+
+        public ITransitionEventHandler GetOnEntryFrom()
+        {
+            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
+                typeof(WorkflowDomain.OnEntryFrom));
+        }
+
+        public IStateEventHandler GetOnActivate()
+        {
+            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
+                typeof(WorkflowDomain.OnActivate));
+        }
+
+        public IStateEventHandler GetOnDeactivate()
+        {
+            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
+                typeof(WorkflowDomain.OnDeactivate));
+        }
+
+        public ITransitionEventHandler GetOnInternal()
+        {
+            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
+                typeof(WorkflowDomain.OnInternal));
+        }
+
+        public TransitionStage GetTransitionStage()
+        {
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string, TransitionStage>(
+                context, typeof(string), TRANSITION_STAGE);
+        }
+
+        public void SetTransitionStage(TransitionStage transitionStage)
+        {
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set<string, TransitionStage>(
+                context, typeof(string), TRANSITION_STAGE, transitionStage);
+        }
+
+        public bool GetReentryFlag()
+        {
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string, bool>(
+                context, typeof(string), REENTRY_FLAG);
+        }
+
+        public void SetReentryFlag(bool flag)
+        {
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(context, typeof(string), REENTRY_FLAG, flag);
         }
     }
 }

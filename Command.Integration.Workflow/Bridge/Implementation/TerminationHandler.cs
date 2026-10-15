@@ -14,9 +14,11 @@
 //
 
 using Command.Integration.Core;
+using Command.Integration.Core.Bridge;
 using Command.Integration.Core.DTO;
-using Stateless.Graph;
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
 {
@@ -61,32 +63,74 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         // Final implementation should include a configured callback function
         // that needs to be invoked with the execution context as its parameter
         // for now we shall attempt to instantiate an object using activator.
-        // we assume the paylaod passed as the argument in terminal transition
+        // we assume the payload passed as the argument in terminal transition
         // is the terminal object constructor argument list
         public FSMOutput CreateTerminalState(
             IServiceBridgeContext context, string terminalState)
         {
-            (_,var stateInverseMap) = context.GetResource<(
-                Func<Type, string>, Func<string,Type>)>()!;
-            var payload = context.GetResource<object?[]>();
+            var stateInverseMap = context.GetResource<Func<string,Type>>()!;
             object? terminalObject = null;
             try
             {
                 var terminalType = stateInverseMap(terminalState);
-                terminalObject = Activator.CreateInstance(terminalType, payload);
+                IServiceBridgeTerminal serviceBridgeTerminal = context.GetBridgeTerminal();
+                if (terminalType == typeof(void))
+                {
+                    serviceBridgeTerminal.Build();
+                }
+                else 
+                {
+
+                    // 1. Fetch or compile the closed execution strategy
+                    var compiledBuild = _delegateCache.GetOrAdd((context.GetModuleName(), terminalType), cacheKey =>
+                    {
+                        // Close the method with the runtime variable type
+                        if (cacheKey.Type.IsValueType)
+                        {
+                            var method = _openCreateMethod.MakeGenericMethod(cacheKey.Type);
+                            return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
+                        }
+                        else
+                        {
+                            var method = _openBuildMethod.MakeGenericMethod(cacheKey.Type);
+                            return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
+                        }
+                    });
+
+                    // 3. Invoke instantly from memory cache
+                    terminalObject = compiledBuild(serviceBridgeTerminal);
+                }
             }
-            catch 
+            catch (Exception e)
             {
-                terminalObject = null;
+                terminalObject = e;
             }
       
             ICommandClock clock = context.GetCommandClock();
             return new FSMOutput(
                 clock.GetTime(),
                 terminalState,
-                string.Empty,
+                context.GetCurrentTransition(),
                 null,
                 terminalObject);
         }
+        private static readonly ConcurrentDictionary<(string Key, Type Type), Func<IServiceBridgeTerminal, object>> _delegateCache = new();
+        
+        // Cache the MethodInfo definition for the open generic Build<T>() to save reflection cycles
+        private static readonly MethodInfo _openBuildMethod = typeof(IServiceBridgeTerminal)
+            .GetMethod(
+                nameof(IServiceBridgeTerminal.Build), 
+                genericParameterCount: 1, 
+                types: Type.EmptyTypes)
+            ?? throw new InvalidOperationException(
+                "Could not find generic Build<T> method.");
+        private static readonly MethodInfo _openCreateMethod = typeof(IServiceBridgeTerminal)
+            .GetMethod(
+                nameof(IServiceBridgeTerminal.Create), 
+                genericParameterCount: 1, 
+                types: Type.EmptyTypes)
+            ?? throw new InvalidOperationException(
+                "Could not find generic Create<T> method.");
+
     }
 }

@@ -16,8 +16,12 @@
 namespace Command.Integration.Core.Builder
 {
     public interface IBuilder
+        : IModule
     {
         TProduct Build<TIProduct, TProduct>()
-        where TProduct : class, TIProduct,IConfigurable;
+            where TProduct : class, TIProduct,IConfigurable;
+
+        public TProduct Build<TIProduct, TProduct>(string settingId)
+            where TProduct : class, TIProduct, IConfigurable;
     }
 }

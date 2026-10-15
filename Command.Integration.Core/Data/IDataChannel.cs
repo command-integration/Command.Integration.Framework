@@ -21,7 +21,7 @@ namespace Command.Integration.Core.Data
         Func<string, object?> ConsumeDelegate { get; }
     }
     public interface IDataChannel<TData>
-        : IDataChannel
+        : IDataChannel, IModule
     {
         event EventHandler<CommandDataEventArgs<TData>>? Created;
         event EventHandler<CommandDataEventArgs<TData>>? Consumed;

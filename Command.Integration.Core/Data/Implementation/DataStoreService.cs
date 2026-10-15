@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core.DTO;
-using ErrorManagement;
 using System.Reflection;
 
 namespace Command.Integration.Core.Data.Implementation
@@ -24,19 +23,27 @@ namespace Command.Integration.Core.Data.Implementation
     {
         public void CaptureMethodCall(MethodInfo method, object?[] methodParameterValues)
         {
+            var capturedData = CaptureMethodCallData(method, methodParameterValues);
+            var dataChannel = GetChannel(method)!;
+            dataChannel.ProduceDelegate(
+                capturedData,
+                $"{InterceptionType.DataFlow}-{method.Name}({
+                    string.Join(',',method.GetParameters().Select(p=>p.Name))})");
+        }
+
+        public object CaptureMethodCallData(MethodInfo method, object?[] methodParameterValues)
+        {
             MethodToDataFactoryMapping? dataFactoryMapping = null;
-            if(!context.HasMap(method,out dataFactoryMapping)) 
+            if (!context.HasMap(method, out dataFactoryMapping))
             {
                 IDataTypeFactoryFinder typeFinder = context.GetDataTypeFactoryFinder();
-                if(!typeFinder.FindDataTypeFactory(context, method, out dataFactoryMapping))
+                if (!typeFinder.FindDataTypeFactory(context, method, out dataFactoryMapping))
                 {
                     IMethodDataTypeGenerator generator = context.GetDataTypeGenerator();
                     dataFactoryMapping = generator.GenerateMap(context, method);
                 }
             }
-            var data = dataFactoryMapping!.DataFactory(methodParameterValues);
-            context.GetDataChannel(data.GetType())
-                .ProduceDelegate!(data, method.Name);            
+            return dataFactoryMapping!.DataFactory(methodParameterValues);
         }
 
         public void CaptureMethodReturn(MethodInfo method, object? returnData)
@@ -56,11 +63,11 @@ namespace Command.Integration.Core.Data.Implementation
                 {
                     IMethodDataTypeGenerator generator = context.GetDataTypeGenerator();
                     dataFactoryMapping = generator.GenerateMap(context, method);
-                    ErrorManagementExtension.Create()
-                        .When(()=>dataFactoryMapping == null)
-                        .Notify(ERRORS.NOT_EXPECTED, 
-                            "Dynamic method data generation", "to fail", "method call configuration")
-                        .Throw<ApplicationException>();
+                    //ErrorManagementExtension.Create()
+                    //    .When(()=>dataFactoryMapping == null)
+                    //    .Notify(ERRORS.NOT_EXPECTED, 
+                    //        "Dynamic method data generation", "to fail", "method call configuration")
+                    //    .Throw<ApplicationException>();
                     return dataFactoryMapping;
                 }
             }
@@ -72,7 +79,7 @@ namespace Command.Integration.Core.Data.Implementation
             MethodToDataFactoryMapping? map = null;
             if(context.HasMap(method, out map))
             {
-                return context.GetDataChannel(map.TargetDataType);
+                return context.GetDataChannel(map!.TargetDataType);
             }
             return null;
         }

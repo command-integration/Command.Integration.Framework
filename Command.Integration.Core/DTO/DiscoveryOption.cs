@@ -18,8 +18,6 @@ namespace Command.Integration.Core.DTO
     public enum DiscoveryOption
     {
         None,
-        Complete,
-        OnlyNoneTerminals,
-        OnlyTerminals
+        Complete
     }
 }

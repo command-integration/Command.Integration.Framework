@@ -33,10 +33,7 @@ namespace Command.Integration.Core.Bridge.Builders.Implementation
                 return;
             }
             Stack<StateData> symbolStack = new([CreateStateData(context, typeof(TStart))]);
-            context.CreateStartState(typeof(TStart));
-
-            // use this to avoid loops in the state machine graph being discovered
-            List<Type> registeredStates = [typeof(TStart)];
+            context.SetStartState(typeof(TStart));
             while (symbolStack.Count > 0)
             {
                 var symbol = symbolStack.Pop();
@@ -47,19 +44,16 @@ namespace Command.Integration.Core.Bridge.Builders.Implementation
                     // only non-terminals pass through this filter
                     // process the next method (transition)
                     var method = symbol.Methods.Dequeue();
+
+                    // register method as transition
+                    var methodCall = method.ToCallExpression(symbol.StateType);
+                    context.CreateTransition(methodCall);
                     var returnType = method.ReturnType;
 
                     // keep symbol in the stack to come back
                     // for the remaining methods
                     symbolStack.Push(symbol);
-
-                    // use bridge builder state handler
-                    var stateHandler = context.GetBridgeBuilderStateHandler();
-                    stateHandler.Permit(
-                        context,
-                        method.ToCallExpression(symbol.StateType));
-
-                    if (registeredStates.Contains(returnType))
+                    if (context.ContainsState(returnType))
                     {
                         //we are about to repeat processing this type
                         continue;
@@ -68,22 +62,8 @@ namespace Command.Integration.Core.Bridge.Builders.Implementation
                     // handle the state this method call is linked to
                     var nextSymbol = CreateStateData(context, returnType);
 
-                    // we already have the state registered
-                    registeredStates.Add(returnType);
-
-                    if(option == DiscoveryOption.Complete
-                        || (symbol.IsTerminal && option == DiscoveryOption.OnlyTerminals)
-                        || (!symbol.IsTerminal && option == DiscoveryOption.OnlyNoneTerminals))
-                    {
-                        if (nextSymbol.IsTerminal)
-                        {
-                            context.AddTerminal(nextSymbol.StateType);
-                        } else
-                        {
-                            context.AddNonTerminal(nextSymbol.StateType);
-                        }                        
-                        symbolStack.Push(nextSymbol);
-                    }
+                    // Note create state data registers the state into the context
+                    symbolStack.Push(nextSymbol);
                 }
 
                 // note that at this point we have exhausted all the methods of 
@@ -94,11 +74,13 @@ namespace Command.Integration.Core.Bridge.Builders.Implementation
         private StateData CreateStateData(IBridgeBuilderContext context, Type stateType)
         {
             var methods = stateType.GetMethods();
-            if (typeof(IState).IsAssignableFrom(stateType)
+            if ((stateType.GetInterface(nameof(IState)) != null)
                 && stateType.IsInterface)
             {
                 // this is a non-terminal state and has links to other states
-                // of  the system. we should also inclued IState.End 
+                // of  the system. we should also include IState.End 
+                context.AddNonTerminal(stateType);
+
                 var endMethod = typeof(IState).GetMethod(nameof(IState.End))!;
                 return new StateData(stateType, new(
                     [..methods, endMethod]));
@@ -107,6 +89,8 @@ namespace Command.Integration.Core.Bridge.Builders.Implementation
             {
                 // this is a terminal state and has no link to other states
                 // of the system
+                context.AddTerminal(stateType);
+
                 return new StateData(stateType, new([]), true);
             }
         }

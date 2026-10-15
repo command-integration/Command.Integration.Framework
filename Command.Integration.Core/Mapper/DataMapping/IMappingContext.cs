@@ -18,6 +18,6 @@ namespace Command.Integration.Core.Mapper.DataMapping
     public interface IMappingContext
     {
         IMappingBuilder<TTarget,TSource> GetMappingBuilder<TTarget, TSource>();
-        IRecordMapper GetMappingHandler();
+        IRecordMapper GetRecordMapper();
     }
 }

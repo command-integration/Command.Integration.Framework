@@ -17,80 +17,156 @@ using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
 using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Core.Bridge.Callback.Implementation
 {
     internal class CallbackCoordinationContext(
         IServiceProvider provider,
-        IContext context)
+        IContext context,
+        IEnvironmentContext environment)
         : ICallbackCoordinationContext
     {
-        public void AddCallback(
-            string eventId, string eventTarget, string delegateName, Delegate callback)
+        public void AddSubscription(CallbackSubscription subscription)
         {
-            var settings = context.GetStoredSettings<string>();
-            settings.Add<string,Delegate>(context, $"{eventId}-{eventTarget}", delegateName, callback);
+            var settings = context.GetStoredSettings<Type>();
+            var nameService = GetNameService();
+            var subscriptionId = nameService.CreateName(subscription.EventMethod);
+
+            settings.Add(context, typeof(CallbackSubscription), 
+                subscriptionId, subscription);
         }
 
-        public void AddCallback(string eventId, string eventTarget, 
-            TransitionStage eventType, string delegateName, Action callback)
+        public ICallbackReceptor GetCallbackReceptor()
         {
-            var settings = context.GetStoredSettings<string>();
-            settings.Add<string, Delegate>(context, $"{eventId}-{eventTarget}", delegateName, callback);
-            settings.Add<string,TransitionStage>(context, $"{eventId}-{eventTarget}", delegateName, eventType);
+            return provider.GetRequiredService<ICallbackReceptor>();
         }
 
-        public ICallbackReceiptor GetCallbackReceiptor()
+        public CallbackSubscription? GetSubscription(MethodCallExpression eventMethod)
         {
-            return provider.GetRequiredService<ICallbackReceiptor>();
-        }
-
-        public IEnumerable<Delegate> GetCallbacks(
-            string eventId, string eventTarget, 
-            TransitionStage transitionStage, string delegateName)
-        {
-            var settings = context.GetStoredSettings<string>();
-            var allDelegates = settings.GetAllSettings <string, Delegate>(
-                context, id=>id.Equals($"{eventId}-{eventTarget}"));
-
-            var allStages = settings.GetAllSettings <string, TransitionStage>(
-                context, id=>id.Equals($"{eventId}-{eventTarget}"));
-
-            var joinedDelegate = allDelegates.Join(allStages,okey=>okey.Key,ikey=>ikey.Key,(kvp,_)=>kvp.Value);
-
-            return joinedDelegate;
-        }
-
-        public IEnumerable<Delegate> GetCallbacks(string eventId, string eventTarget, string delegateName)
-        {
-            var settings = context.GetStoredSettings<string>();
-            var delegates = settings.GetAllSettings <string, Delegate>(
-                context, id=>id.Equals($"{eventId}-{eventTarget}"))
-                .Where(kvp => delegateName == kvp.Key)
-                .Select(kvp=>kvp.Value);
-
-            return delegates;
+            var settings = context.GetStoredSettings<Type>();
+            var nameService = GetNameService();
+            var subscriptionId = nameService.CreateName(eventMethod);
+            return settings.GetSetting <string, CallbackSubscription>(
+                context, typeof(CallbackSubscription), subscriptionId);
         }
 
         public INameService GetNameService()
         {
-            return provider.GetRequiredService<INameService>();
+            return environment.GetModule<INameService>();
         }
 
-        public void RemoveCallbacks(
-            string eventId, 
-            string eventTarget,
-            string delegateName, 
-            Delegate callback)
+        public void RemoveCallback(MethodCallExpression callbackMethod)
         {
-            var settings = context.GetStoredSettings<string>();
-            settings.Remove<string,Delegate>(context, $"{eventId}-{eventTarget}", 
-                delegateName,callback);
+            // fetch all subscriptions to remove delegate's subscription from all events
+            var settings = context.GetStoredSettings<Type>();
+            var subscriptions = settings
+                .GetAllSettings<string, CallbackSubscription>(context,
+                t => t.Equals(typeof(CallbackSubscription)))
+                .Where(kvp => kvp.Value.Callbacks.Any(
+                    cb => cb.CallbackMethod.Equals(callbackMethod)))
+                .Select(s=>s.Value);
+            foreach(var subscription in subscriptions)
+            {
+                subscription.Callbacks.RemoveAll(cb=>cb.CallbackMethod.Equals(callbackMethod));
+            }
         }
 
-        public TInterface? GetCallbackTarget<TInterface>() where TInterface : class
+        public void SetSubscription(CallbackSubscription subscription)
         {
-            return provider.GetService<TInterface>();
+            var settings = context.GetStoredSettings<Type>();
+            var nameService = GetNameService();
+            settings.Set(context, typeof(CallbackSubscription),
+                nameService.CreateName(subscription.EventMethod), subscription);
         }
+
+        public Delegate? GetCachedDelegate(MethodCallExpression methodCall, object? callbackObject)
+        {
+            return CachedDelegate(methodCall, callbackObject);
+        }
+
+        private static readonly ConcurrentDictionary<MethodInfo, Delegate> _delegateCache = new();
+
+        public static Delegate CachedDelegate(MethodCallExpression methodCall, object? callbackObject)
+        {
+            MethodInfo methodKey = methodCall.Method;
+
+            var @delegate = _delegateCache.GetOrAdd(methodKey, method =>
+            {
+                // _delegateCache doesn't contain methodKey
+                // create lambda that invokes the underlying function with the payload
+
+                // create lambda expression with the payload as input parameter
+                var payloadInputParameter = Expression.Parameter(typeof(object?[]),"payload");
+                var callbackObjectParameter = Expression.Parameter(typeof(object), "listener");
+
+                // if method is on  a routing object it has a non-void return type
+                if (method.ReturnType != typeof(void))
+                {
+                    Expression routingObjectExpression = Expression.Convert(
+                        callbackObjectParameter, method.DeclaringType!);
+                    var innerLambdaBody = Expression.Call(
+                        routingObjectExpression, method, payloadInputParameter);
+                    var innerLambda = Expression.Lambda<Func<object?[],object>> (
+                        innerLambdaBody, payloadInputParameter);
+
+                    var invocationExpression = Expression.Invoke(innerLambda, payloadInputParameter);
+                    LambdaExpression lambda = Expression.Lambda<Func<object, object?[], object>>(
+                        Expression.Convert(invocationExpression, typeof(object)),
+                        callbackObjectParameter, payloadInputParameter);
+
+                    // compile, and cache
+                    return lambda.Compile();
+                }
+                else
+                {
+                    IEnumerable<ParameterExpression> innerLambdaParameters = method.GetParameters()
+                        .Select(parameter => Expression.Parameter(parameter.ParameterType, parameter.Name));
+
+                    // extract each methodCall argument from the input payload and convert
+                    // it to the typed arguments methodCall expects
+                    Expression[] methodArguments = new Expression[methodCall.Arguments.Count];
+                    for (int i = 0; i < methodCall.Arguments.Count; i++)
+                    {
+                        var indexExpression = Expression.ArrayIndex(
+                            payloadInputParameter,
+                            Expression.Constant(i, typeof(int)));
+                        methodArguments[i] = Expression.Convert(
+                            indexExpression, methodCall.Arguments[i].Type);
+                    }
+
+                    // unbox the listener parameter to the type of methodCall.Object.Type
+                    Expression listenerExpression = (callbackObject is null)
+                        ? callbackObjectParameter
+                        : Expression.Convert(callbackObjectParameter, methodCall.Object!.Type);
+
+                    // create Call expression for the inner lambda using methodCall.Method
+                    MethodCallExpression innerLambdaBody = Expression.Call(
+                        listenerExpression, methodCall.Method, methodArguments);
+                    
+                    // create inner lambda
+                    Type[] methodParameterTypes = [..methodCall.Method.GetParameters()
+                        .Select(parameter => parameter.ParameterType)];
+                    Type delegateType = Expression.GetActionType(methodParameterTypes);
+                    var innerLambda = Expression.Lambda(delegateType, innerLambdaBody, innerLambdaParameters);
+
+                    // invoke innerLambda with methodArguments
+                    InvocationExpression invocationExpression = Expression.Invoke(innerLambda, methodArguments);
+
+                    // create the desired lambda expression : (object,payload) => Invoke(methodCall, methodArguments)
+                    LambdaExpression lambda = Expression.Lambda<Action<object, object?[]>>(
+                        invocationExpression, callbackObjectParameter, payloadInputParameter);
+
+                    // compile, and cache
+                    return lambda.Compile();
+                }
+            });
+
+            // return the cached delegate
+            return @delegate;
+        }
+
     }
 }

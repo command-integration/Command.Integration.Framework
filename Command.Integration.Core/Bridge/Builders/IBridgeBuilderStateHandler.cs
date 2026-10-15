@@ -13,28 +13,14 @@
 // limitations under the License.
 //
 
-using System.Linq.Expressions;
-
 namespace Command.Integration.Core.Bridge.Builder
 {
     // would be used for the terminal state builder
 
     // used to build terminal states
     public  interface IBridgeBuilderStateHandler
+        : IOperationHandler
     {
-        void OnActivate(IBridgeBuilderContext context, Type stateType);
-        void OnDeactivate(IBridgeBuilderContext context, Type stateType);
-        void OnEntry(IBridgeBuilderContext context, Type stateType);
-        void OnEntryWP(IBridgeBuilderContext context, Type stateType);
-        void SubstateOf(IBridgeBuilderContext context, Type stateType, Type masterType);
-        void OnExit(IBridgeBuilderContext context, Type stateType);
-        void OnExitWP(IBridgeBuilderContext context, Type stateType);
-        void OnEntryFrom(IBridgeBuilderContext context,
-            Type stateType, MethodCallExpression methodCall);
-        void OnEntryFromWP(IBridgeBuilderContext context,
-            Type stateType, MethodCallExpression methodCall);
-        void Permit(
-            IBridgeBuilderContext context, 
-            MethodCallExpression transition);
+        void SubStateOf(IBridgeBuilderContext context, Type stateType, Type masterType);
     }
 }

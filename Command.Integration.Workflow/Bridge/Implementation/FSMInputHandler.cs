@@ -13,9 +13,7 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using ErrorManagement;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
@@ -27,10 +25,10 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             FSMInput? fsmInput, out string trigger)
         {
             // check the provided channel is valid
-            ErrorManagementExtension.Create()
-                .When(() => fsmInput == null)
-                .Notify(ERRORS.EMPTY_COLLECTION, "of FSMInput")
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => fsmInput == null)
+            //    .Notify(ERRORS.EMPTY_COLLECTION, "of FSMInput")
+            //    .Throw<InvalidOperationException>();
 
             // obtain method call expression from the metadata
             var transitionInvereMap = context.GetResource<

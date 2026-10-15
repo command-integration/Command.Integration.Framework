@@ -19,8 +19,12 @@ using System.Reflection;
 namespace Command.Integration.Core.Data
 {
     public interface IDataStoreService
+        : IModule
     {
         void CaptureMethodCall(
+            MethodInfo method,
+            object?[] methodParameterValues);
+        object CaptureMethodCallData(
             MethodInfo method,
             object?[] methodParameterValues);
         void CaptureMethodReturn(MethodInfo method, object? returnData);

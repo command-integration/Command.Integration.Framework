@@ -12,6 +12,8 @@
   <ItemGroup>
     <Compile Remove="BenchmarkTests\**" />
     <Compile Remove="CachingTest\**" />
+    <Compile Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
+    <Compile Remove="Command.Integration.Core\UnitTests\Mapping\**" />
     <Compile Remove="Command.Integration\TestResources\**" />
     <Compile Remove="EnvironmentTests\**" />
     <Compile Remove="Explore\**" />
@@ -21,6 +23,8 @@
     <Compile Remove="ValidatorBuildValidationArgumentTests\**" />
     <EmbeddedResource Remove="BenchmarkTests\**" />
     <EmbeddedResource Remove="CachingTest\**" />
+    <EmbeddedResource Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
+    <EmbeddedResource Remove="Command.Integration.Core\UnitTests\Mapping\**" />
     <EmbeddedResource Remove="Command.Integration\TestResources\**" />
     <EmbeddedResource Remove="EnvironmentTests\**" />
     <EmbeddedResource Remove="Explore\**" />
@@ -30,6 +34,8 @@
     <EmbeddedResource Remove="ValidatorBuildValidationArgumentTests\**" />
     <None Remove="BenchmarkTests\**" />
     <None Remove="CachingTest\**" />
+    <None Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
+    <None Remove="Command.Integration.Core\UnitTests\Mapping\**" />
     <None Remove="Command.Integration\TestResources\**" />
     <None Remove="EnvironmentTests\**" />
     <None Remove="Explore\**" />
@@ -71,18 +77,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Command.Integration.Core\Command.Integration.Core.csproj" />
+    <ProjectReference Include="..\Command.Integration.Environment\Command.Integration.Environment.csproj" />
     <ProjectReference Include="..\Command.Integration.Workflow\Command.Integration.Workflow.csproj" />
-    <ProjectReference Include="..\ErrorManagement\ErrorManagement.csproj" />
+    <ProjectReference Include="..\ErrorManagement\Command.Integration.Validation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="appsettings.json">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -93,6 +94,7 @@
     <Folder Include="Command.Integration.Core\Fixtures\" />
     <Folder Include="Command.Integration\IntegrationTests\" />
     <Folder Include="Command.Integration\UnitTests\Workflow\" />
+    <Folder Include="Experiments\" />
   </ItemGroup>
 
 </Project>

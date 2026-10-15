@@ -22,24 +22,28 @@ using System.Reflection.Emit;
 
 namespace Command.Integration.Core.Data.Implementation
 {
-    internal class DataStoreContext(IServiceProvider serviceProvider) 
+    internal class DataStoreContext(
+        IServiceProvider serviceProvider,
+         IContext context,
+         IEnvironmentContext environment) 
         : IDataStoreContext
     {
         private const string INTERCEPTION_RECORDS = "InterceptionArgumentsRecords";
         private const string METHOD_PARAMETER_RECORD = "MethodParameterRecord";
-        private readonly IContext _context = serviceProvider.GetRequiredService<IContext>();
+        private const string MODULE_BUILDER = "Module Builder";
+
         public IDataChannel GetDataChannel(Type type)
         {
             Type channelType = typeof(IDataChannel<>)
                 .MakeGenericType(type);
-            return (IDataChannel)serviceProvider.GetRequiredService(channelType);
+            return (IDataChannel)environment.GetModule(channelType);
         }
 
         public bool GetDataType(MethodInfo method, out Type? dataType)
         {
             INameService nameService = GetNameService();
             var dataTypeName = nameService.CreateName(method);
-            (_, dataType) = _context.Read<string, KeyValuePair<string, Type>>(
+            (_, dataType) = context.Read<string, KeyValuePair<string, Type>>(
                 dataTypeName);
             return dataType != null;
         }
@@ -54,75 +58,76 @@ namespace Command.Integration.Core.Data.Implementation
             return serviceProvider.GetRequiredService<IDataTypeFactoryFinder>();
         }
 
-        public bool HasMap(MethodInfo method, out MethodToDataFactoryMapping? dataFactoryMapping)
+        public bool HasMap(MethodInfo method, 
+            out MethodToDataFactoryMapping? dataFactoryMapping)
         {
             var nameService = serviceProvider.GetRequiredService<INameService>();
             var dataTypeName = nameService.CreateName(method);
-            (_, dataFactoryMapping) = _context.Read<string,
-                KeyValuePair<string, MethodToDataFactoryMapping>>(dataTypeName);
-            return dataFactoryMapping != null;
+            var settings = context.GetStoredSettings<Type>();
+            dataFactoryMapping = settings
+                .GetSetting<string, MethodToDataFactoryMapping>( context, 
+                    typeof(MethodToDataFactoryMapping), dataTypeName);
+            return dataFactoryMapping is not null;
         }
 
         public INameService GetNameService()
         {
-            return serviceProvider.GetRequiredService<INameService>();
+            return environment.GetModule<INameService>();
         }
 
-        public void Store(string dataTypeName, MethodToDataFactoryMapping typeFactoryMap)
+        public void Store(string dataTypeName, 
+            MethodToDataFactoryMapping typeFactoryMap)
         {
-            if(_context.HasStorage<KeyValuePair<string, MethodToDataFactoryMapping>>())
+            var settings = context.GetStoredSettings<Type>();
+            var setting = settings.GetSetting<string, MethodToDataFactoryMapping>(
+                context, typeof(MethodToDataFactoryMapping), dataTypeName);
+            if(setting is null)
             {
-                _context.Add(KeyValuePair.Create(dataTypeName, typeFactoryMap));
-            }
-            else
-            {
-                _context.Store(
-                    kvp => kvp.Key,
-                    KeyValuePair.Create(dataTypeName, typeFactoryMap));
+                settings.Add(context, typeof(MethodToDataFactoryMapping), 
+                    dataTypeName, typeFactoryMap);
             }
         }
 
         public ModuleBuilder GetModuleBuilder()
         {
-            if (_context.HasStorage<KeyValuePair<string, ModuleBuilder>>())
+            var settings = context.GetStoredSettings<Type>();
+            var setting = settings.GetSetting<string, ModuleBuilder>(
+                context, typeof(ModuleBuilder), MODULE_BUILDER);
+            if (setting is not null)
             {
                 //There is only one module builder in the store;
-                return _context.GetAll<string,
-                    KeyValuePair<string, ModuleBuilder>>().First().Value;
+                return setting;
             } else
             {
-                var assemblyName = new AssemblyName($"{INTERCEPTION_RECORDS}_{Guid.NewGuid():N}");
-                var assemblyBuilder = AssemblyBuilder.DefineDynamicAssembly(assemblyName, AssemblyBuilderAccess.Run);
-                var moduleBuilder = assemblyBuilder.DefineDynamicModule(METHOD_PARAMETER_RECORD);
-                _context.Store(
-                    kvp => kvp.Key,
-                    KeyValuePair.Create(moduleBuilder.Name, moduleBuilder));
+                var assemblyName = new AssemblyName(
+                    $"{INTERCEPTION_RECORDS}_{Guid.NewGuid():N}");
+                var assemblyBuilder = AssemblyBuilder.DefineDynamicAssembly(
+                    assemblyName, AssemblyBuilderAccess.Run);
+                var moduleBuilder = assemblyBuilder.DefineDynamicModule(
+                    METHOD_PARAMETER_RECORD);
+                settings.Set(
+                    context, typeof(ModuleBuilder), MODULE_BUILDER,moduleBuilder);
                 return moduleBuilder;
             }
         }
 
         public void Store(Type dataType)
         {
-            if (_context.HasStorage<KeyValuePair<string, Type>>())
+            var settings = context.GetStoredSettings<Type>();
+            if(settings.GetSetting<string,Type>(
+                context, GetType(),dataType.Name) is null)
             {
-                _context.Add(KeyValuePair.Create(dataType.Name, dataType));
-            } else
-            {
-                _context.Store(kvp => kvp.Key,
-                    KeyValuePair.Create(dataType.Name, dataType));
+                settings.Add(context, GetType(), dataType.Name, dataType);
             }
         }
 
         public IEnumerable<Type> GetDataTypes(Func<int, bool> predicate)
         {
-            var namesAndTypes = _context.GetAll<string, KeyValuePair<string, Type>>(
-                data =>
-                {
-                    var paramLength = data.Value.GetConstructors()
-                    .Max(c => c.GetParameters().Length);
-                    return predicate(paramLength);
-                });
-            return namesAndTypes.Select(kvp => kvp.Value);
+            var settings = context.GetStoredSettings<Type>();
+            var allTypes = settings.GetAllSettings<string, Type>(context);
+            return !allTypes.Any() ? []
+                : allTypes.Where(t=>t.Value.GetConstructors().Any(c=>predicate(c.GetParameters().Length)))
+                    .Select(kvp => kvp.Value);
         }
     }
 }

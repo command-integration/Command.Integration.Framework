@@ -14,8 +14,11 @@
 //
 
 
+using Command.Integration.Core.Bridge;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
+using Command.Integration.Environment.Extensions;
 using Command.Integration.Workflow.Bridge;
 using Command.Integration.Workflow.Bridge.EventBase;
 using Command.Integration.Workflow.Bridge.Implementation;
@@ -24,6 +27,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MvalidationTest.Command.Integration.Core.IntegrationTests;
 using Stateless;
 using System.Linq.Expressions;
+using static MvalidationTest.Command.Integration.Core.UnitTests.Callback.CallbackCreationTest;
 
 namespace MvalidationTest.Command.Integration.Core.UnitTests.Callback
 {
@@ -39,10 +43,11 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Callback
         {
             Services.AddCoreDataContextServices();
             Services.AddCoreNameStoreServices();
-            Services.AddCoreMappingFactoryServices();
             Services.AddCoreCallbackCoordinationServices();
             Services.AddCoreBridgeServices();
             Services.AddWorkflowServices();
+            Services.AddValidationEnvironment();
+            Services.AddKeyedTransient<IDomainElement, OnNameChanged>(typeof(OnNameChanged));
         }
     }
 
@@ -121,91 +126,73 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Callback
             _testScope = _testRootProvider.CreateScope();
         }
 
-        [Fact]
-
-        //------------------------------------------------------------------------------
-        //  Testcase description
-        //------------------------------------------------------------------------------
-        //  An operational component of a bridge deploys callbacks as part of the bridge
-        //  initialization process. To facilitate static binding, a domain is identified
-        //  by plain class, with no members. Events are then defined as sealed
-        //  subclasses
-        //------------------------------------------------------------------------------
-        //  Preconditions
-        //      - a class representing the domain and all domain events exist
-        //      - payload is defined with the events as parameter
-        //  Postcondition
-        //      _ a port (an object that contains a callback with the same signature as
-        //      - as the deployed event is created. Whenever a publisher (either a
-        //        publisher or its agent is invoked, the port's event is also invoked 
-        public void TestMachinDeployment()
-        {
-            //test data
-            // for now
-            var stateMachine = new StateMachine<string, string>(nameof(IOffHook));
-
-            // fixture
-            var serviceBridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-                serviceBridgeContext.SetResource(stateMachine);
-
-            // run test
-            var nameService = Provider.GetRequiredService<INameService>();
-
-            var bridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-            var eventConfigurtaionHandler = Provider.GetRequiredService<IEventConfigurationHandler>();
-            var @event = Provider.GetRequiredService<WorkflowDomain.OnTransitioned>();
-            eventConfigurtaionHandler.Configure(bridgeContext,@event);
-        }
 
         [Fact]
-        public void TestStateDeployment()
+        public void TestGlobalEventDeployment()
         {
             //test data
-            // for now
-            var stateMachine = new StateMachine<string, string>(nameof(IOffHook));
+            string testData = "New Name";
+            TestPublisher publisher = new TestPublisher();
+            var subscriber = new TestSubscriber();
 
             // fixture
-            var serviceBridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-            serviceBridgeContext.SetResource(stateMachine);
+            var callbackCoordinator = Provider.GetRequiredService<ICallbackCoordinator>();
+            var globalEvent = Provider.GetRequiredKeyedService<IDomainElement>(typeof(OnNameChanged));
+            callbackCoordinator.Subscribe<OnNameChanged, Action<string>,TestSubscriber>(
+                e=>e.NameChanged, s=>s.NameChangeOccurred, subscriber);
+            publisher.SetCallback(((OnNameChanged)globalEvent).NameChanged);
 
             // run test
-            var nameService = Provider.GetRequiredService<INameService>();
-            var stateComposite = Provider.GetRequiredService<WorkflowDomain.StateWNP>();
-            var bridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-            var eventConfigurtaionHandler = Provider.GetRequiredService<IEventConfigurationHandler>();
+            publisher.ChangeName(testData);
+
+            //verify
+            Assert.Equal(testData, subscriber.Name);
             
-            var stateName = nameService.CreateName(typeof(IOffHook));
-            stateComposite
-                .Add(stateName, new WorkflowDomain.StateWNP.OnEntry(stateName));
-            eventConfigurtaionHandler.Configure(bridgeContext, stateComposite);
         }
 
-        [Fact]
-        public void TestTransitionDeployment()
+        class TestPublisher
         {
-            //test data
-            // for now
-            var stateMachine = new StateMachine<string, string>(nameof(IOffHook));
+            private Action<string>? NameChanged { get; set; } = null;
 
-            // fixture
-            var serviceBridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-            serviceBridgeContext.SetResource(stateMachine);
+            public void SetCallback(Action<string> nameChanged)
+            {
+                NameChanged = nameChanged;
+            }
 
-            // run test
-            var nameService = Provider.GetRequiredService<INameService>();
-            var transitionComposite = Provider.GetRequiredService<WorkflowDomain.TransitionWNP>();
-            var stateName = nameService.CreateName(typeof(IOffHook));
-            Expression<Func<IOffHook, Func<string, IRinging>>> lambda = (
-                (IOffHook state) => state.CallDialed);
-            var transitionName = nameService.CreateName(lambda.SelectMethodExpression());
-            var bridgeContext = Provider.GetRequiredService<IServiceBridgeContext>();
-            var eventConfigurtaionHandler = Provider.GetRequiredService<IEventConfigurationHandler>();
-            Func<TransitionComponent<Action>>[] transitionFactory =
-                [()=>new WorkflowDomain.EntryFromWNP.OnEntryFrom(stateName, transitionName)];
-            transitionComposite
-                .Add(transitionFactory);
-            eventConfigurtaionHandler.Configure(bridgeContext, transitionComposite);
+            public void ChangeName(string newName)
+            {
+                if(NameChanged != null)
+                {
+                    NameChanged(newName);
+                }
+            }
         }
 
+        public class OnNameChanged(ICallbackCoordinatorInternal coordinator)
+            : IDomainElement
+        {
+            public string Name => nameof(OnNameChanged);
+
+            public MethodCallExpression? RoutingMethod => null;
+
+            public MethodCallExpression EventMethod => (
+                (Expression<Func<OnNameChanged, Action<string>>>)
+                (p=>p.NameChanged)).SelectMethodExpression();
+
+            public void NameChanged(string newName) 
+            {
+                coordinator.Dispatch(EventMethod, [newName]);
+            }
+        }
+
+        public class TestSubscriber
+        {
+
+            public string Name { get; private set; } = string.Empty;
+            public void NameChangeOccurred(string newName)
+            {
+                Name = newName;
+            }
+        }
     }
 }

@@ -21,17 +21,17 @@ namespace Command.Integration.Core.Bridge.Callback
 {
     public interface ICallbackCoordinationContext
     {
-        void AddCallback(string eventId, string eventTarget, string delegateName, Delegate callback);
-        ICallbackReceiptor GetCallbackReceiptor();
+        void SetSubscription(CallbackSubscription subscription);
+
+        void AddSubscription(CallbackSubscription subscription);
+
+        void RemoveCallback(MethodCallExpression callbackMethod);
+
+        ICallbackReceptor GetCallbackReceptor();
+
         INameService GetNameService();
-        IEnumerable<Delegate> GetCallbacks(
-            string eventId, string eventTarget, string delegateName);
-        void RemoveCallbacks(string eventId, string eventTarget, string delegateName, 
-            Delegate callback);
-        TInterface? GetCallbackTarget<TInterface>() where TInterface : class;
-        void AddCallback(string eventId, string eventTarget, 
-            TransitionStage eventType, string delegateName, Action callback);
-        IEnumerable<Delegate> GetCallbacks(string eveintId, string eventTarget,
-            TransitionStage transitionStage, string delegateName);
+
+        CallbackSubscription? GetSubscription(MethodCallExpression eventMethod);
+        Delegate? GetCachedDelegate(MethodCallExpression methodCall, object? callbackObject);
     }
 }

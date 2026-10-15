@@ -13,33 +13,43 @@
 // limitations under the License.
 //
 
-using static System.Runtime.InteropServices.JavaScript.JSType;
+using Command.Integration.Core.DTO;
 
 namespace Command.Integration.Core.Context.Implementation
 {
-    internal class StoredSettings<TDataKey>
-        : IStoredSettings<TDataKey>
-        where TDataKey : notnull
+    internal class StoredSettings<TKey>
+        : IStoredSettings<TKey>
+        where TKey : notnull
     {
         public void Add<TParameter, TSetting>(
-            IContext context, TDataKey key, TParameter parameter, TSetting setting)
+            IContext context, TKey key, TParameter parameter, TSetting setting)
+            where TParameter : notnull
         {
-            if(context.HasStorage<KeyValuePair<TDataKey, Tuple<TParameter, TSetting>>>())
+            if (context.HasStorage<StoredSettingData<TKey,TParameter,TSetting>>())
             {
-                context.Add(KeyValuePair.Create<TDataKey, Tuple<TParameter, TSetting>>(
-                    key, new(parameter, setting)));
+                var existingSetting = GetSetting<TParameter, TSetting>(context, key, parameter);
+                if (existingSetting is null)
+                {
+                    context.Add(new StoredSettingData<TKey, TParameter, TSetting>(
+                    key, parameter, setting));
+                }
+                else
+                {
+                    throw new InvalidOperationException($"An element with parameter: {parameter} already exists.");
+                }
             }
             else
             {
-                context.Store(kvp => kvp.Key,
-                    KeyValuePair.Create<TDataKey, Tuple<TParameter, TSetting>>(
-                        key, new(parameter, setting)));
+                context.Store(s => (s.Key,s.Parameter),
+                    new StoredSettingData<TKey, TParameter, TSetting>(
+                    key, parameter, setting));
             }
         }
 
-        public void CreateSetting<TParameter, TSetting>(
-            IContext context, TDataKey key, 
+        public void Set<TParameter, TSetting>(
+            IContext context, TKey key, 
             TParameter parameter, TSetting setting)
+            where TParameter : notnull
         {
             //Note that a setting is a storage where every distinct data of type
             //KeyValuePair<TDatakey,Tuple<TParameter,TSetting>> is stored.
@@ -58,15 +68,15 @@ namespace Command.Integration.Core.Context.Implementation
             //replacing the tuple as a unit
 
             //  1.  check if there is already a storage defined.
-            if (context.HasStorage<KeyValuePair<TDataKey,Tuple<TParameter,TSetting>>>())
+            if (context.HasStorage<StoredSettingData<TKey,TParameter,TSetting>>())
             {
                 //  2. check the parameter value exists in the storage and its trace
                 var existingSetting = GetSetting<TParameter, TSetting>(context, key, parameter);
-                if(existingSetting == null || existingSetting.Equals(default))
+                if(existingSetting == null)
                 {
                     //  2.3 just add a new setting
-                    context.Add(KeyValuePair.Create<TDataKey, Tuple<TParameter, TSetting>>(
-                        key, new(parameter, setting)));
+                    context.Add(new StoredSettingData<TKey, TParameter, TSetting>(
+                        key, parameter, setting));
                 }
                 else
                 {
@@ -79,37 +89,43 @@ namespace Command.Integration.Core.Context.Implementation
             } else
             {
                 // 3.   create a new storage
-                context.Store(kvp=>kvp.Key,
-                    KeyValuePair.Create<TDataKey,Tuple<TParameter,TSetting>>(
-                        key,new (parameter, setting)));
+                context.Store(s => (s.Key, s.Parameter),
+                    new StoredSettingData<TKey, TParameter, TSetting>(
+                    key, parameter, setting));
             }
         }
 
         public IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TParameter, TSetting>(IContext context)
+            where TParameter : notnull
         {
-            return context.GetAll<TDataKey,KeyValuePair<TDataKey,Tuple<TParameter,TSetting>>>()
-                .Select(d=>KeyValuePair.Create(d.Value.Item1, d.Value.Item2));
+            return context.GetAll<(TKey,TParameter),StoredSettingData<TKey,TParameter,TSetting>>()
+                .Select(d=>KeyValuePair.Create(d.Parameter, d.Setting));
         }
 
         public IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TParameter, TSetting>(
-            IContext context, Func<TDataKey, bool> predicate)
+            IContext context, Func<TKey, bool> predicate)
+            where TParameter : notnull
         {
-            return context.GetAll<TDataKey,KeyValuePair<TDataKey,
-                Tuple<TParameter,TSetting>>>(kvp=>predicate(kvp.Key))
-                .Select(d => KeyValuePair.Create(d.Value.Item1, d.Value.Item2));
+            return context.GetAll<
+                (TKey, TParameter), 
+                StoredSettingData<TKey, TParameter, TSetting>>(
+                    s=>predicate(s.Key))
+                .Select(d => KeyValuePair.Create(d.Parameter, d.Setting));
         }
 
         public TSetting? GetSetting<TParameter,TSetting>(
             IContext context,
-            TDataKey dataKey,
+            TKey dataKey,
             TParameter parameter)
+            where TParameter : notnull
         {
 
-            return context.GetAll<TDataKey, KeyValuePair<TDataKey,
-                Tuple<TParameter, TSetting>>>(
-                kvp => (kvp.Key.Equals(dataKey) 
-                    && kvp.Value.Item1!.Equals(parameter)))
-                .Select(kvp=>kvp.Value.Item2).FirstOrDefault();
+            return context.GetAll<
+                (TKey, TParameter), 
+                StoredSettingData<TKey, TParameter, TSetting>>(
+                d => (d.Key.Equals(dataKey) 
+                    && d.Parameter!.Equals(parameter)))
+                .Select(d=>d.Setting).FirstOrDefault();
         }
 
         //public TSetting? GetSetting<TParameter,TSetting>(
@@ -124,24 +140,29 @@ namespace Command.Integration.Core.Context.Implementation
         //}
 
         public void Remove<TParameter,TSetting>(IContext context)
+            where TParameter : notnull
         {
 
-            if(context.HasStorage<KeyValuePair<TDataKey, Tuple<TParameter, TSetting>>>())
+            if (context.HasStorage<StoredSettingData<TKey, TParameter, TSetting>>())
             {
-                context.RemoveStorage<TDataKey, Tuple<TParameter,TSetting>>();
+                context.RemoveStorage<
+                    (TKey, TParameter), 
+                    StoredSettingData<TKey, TParameter, TSetting>>();
             }
         }
 
-        public void Remove<TParameter,TSetting>(IContext context, TDataKey key,
+        public void Remove<TParameter,TSetting>(IContext context, TKey key,
             TParameter parameter, TSetting setting)
+            where TParameter : notnull
         {
-            if (context.HasStorage<KeyValuePair<TDataKey, Tuple<TParameter, TSetting>>>())
+            if (context.HasStorage<StoredSettingData<TKey, TParameter, TSetting>>())
             {
                 var settingToRemove =
                 context.TryRemove<
-                    TDataKey,
-                    KeyValuePair<TDataKey, Tuple<TParameter, TSetting>>>
-                    (key, kvp => kvp.Value.Item2!.Equals(setting));
+                    (TKey, TParameter),
+                    StoredSettingData<TKey, TParameter, TSetting>>
+                ((key,parameter), 
+                d => d.Key.Equals(key) && d.Parameter.Equals(parameter));
             }
         }
     }

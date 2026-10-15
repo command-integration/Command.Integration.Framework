@@ -20,6 +20,7 @@ using System.Reflection;
 namespace Command.Integration.Core.Mapper.DataMapping
 {
     public interface IMappingBuilder<TTarget,TSource>
+        : IOperationHandler
     {
         public Expression<Func<TSource, TTarget>>? CreateMappingLambda(
             IMappingContext context, 

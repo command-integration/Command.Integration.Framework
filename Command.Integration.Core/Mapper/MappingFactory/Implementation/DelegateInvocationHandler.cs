@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core.Utility;
-using ErrorManagement;
 
 namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
 {
@@ -55,13 +54,13 @@ namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
             var delegateName = nameService.CreateName(delegateType);
             var method = context.GetMethod(delegateType, delegateName);
 
-            // make sure that method exists (its delegate has been selected before any
-            // attempt is made to invoke it
-            ErrorManagementExtension.Create()
-                .When(() => method == null)
-                .Notify(ERRORS.INVALID_OPERATION, "Delegate", "invoked",
-                    "it has been registered through the Select method.")
-                .Throw<InvalidOperationException>();
+            //// make sure that method exists (its delegate has been selected before any
+            //// attempt is made to invoke it
+            //ErrorManagementExtension.Create()
+            //    .When(() => method == null)
+            //    .Notify(ERRORS.INVALID_OPERATION, "Delegate", "invoked",
+            //        "it has been registered through the Select method.")
+            //    .Throw<InvalidOperationException>();
 
             var methodArguments = method!.GetParameters();
             var expectedArguments = methodArguments
@@ -76,12 +75,12 @@ namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
             var expectedArgumentsSet = expectedArgumentList.ToHashSet();
             var providedArgumentsSet = arguments.Select(
                 a => $"{a.argumentType.Name}-{a.argumentName}").ToHashSet();
-            ErrorManagementExtension.Create()
-                .When(() => !expectedArgumentsSet.IsSubsetOf(providedArgumentsSet))
-                .Notify(ERRORS.INVALID_OPERATION, "Delegate", "invoked",
-                    $"its argumentList {string.Join(",", expectedArgumentList)} " +
-                    "has been sourced")
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => !expectedArgumentsSet.IsSubsetOf(providedArgumentsSet))
+            //    .Notify(ERRORS.INVALID_OPERATION, "Delegate", "invoked",
+            //        $"its argumentList {string.Join(",", expectedArgumentList)} " +
+            //        "has been sourced")
+            //    .Throw<InvalidOperationException>();
 
             // arrange the list of arguments in the order they appear in the delegates
             // method

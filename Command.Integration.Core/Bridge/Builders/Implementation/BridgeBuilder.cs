@@ -15,6 +15,7 @@
 
 using Command.Integration.Core.Bridge.Builders;
 using Command.Integration.Core.DTO;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
@@ -34,27 +35,19 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
     // it shall live beyond our scope
 
     internal class BridgeBuilder(
-        IServiceProvider serviceProvider,
         IBridgeBuilderContext context)
         : IBridgeBuilder
     {
         IBridgeStateBuilder<TInterface> IBridgeBuilder.ConfigureState<TInterface>()
         {
-            var stateBuilder = context.GetNonTerminalStateBuilder<TInterface>();
+            var stateBuilder = context.GetStateBuilder<TInterface>();
             return stateBuilder;
         }
 
-        public IBridgeBuilder OnTransitioned()
+        public IBridgeBuilder Guard(Func<bool> guard)
         {
             IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.OnTransitioned(context);
-            return this;
-        }
-
-        public IBridgeBuilder OnTransitionCompleted()
-        {
-            IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.OnTransitionCompleted(context);
+            handler.AddGuard(context, guard);
             return this;
         }
 
@@ -72,16 +65,6 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
             handler.AddNonTerminal(context, typeof(TStart));
             return this;
-        }
-
-        public IBridgeTerminalStateBuilder ConfigureTerminalState()
-        {
-            return context.GetTerminalStateBuilder();
-        }
-
-        public IBridgeTerminalStateBuilder<TData> ConfigureTerminalState<TData>()
-        {
-            return context.GetTerminalStateBuilder<TData>();
         }
 
         IBridgeBuilder IBridgeBuilder.AddNonTerminal<TInterface>()
@@ -107,6 +90,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         public IBridgeBuilder SetMaximumSequenceLength(int maximumSequenceLength)
         {
+            //ErrorManagementExtension.Create()
+            //    .When(() => maximumSequenceLength <= 0)
+            //    .Notify(ERRORS.SHOULD_BE, nameof(maximumSequenceLength), "positive.")
+            //    .Throw<ArgumentException>();
+
             IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
             handler.SetMaximumSequenceLength(context, maximumSequenceLength);
             return this;
@@ -116,6 +104,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
         {
             var triggerBuilder = context.GetTriggerBuilder();
             return triggerBuilder;
+        }
+
+        public void CreateModule(string moduleName)
+        {
+            context.CreateModule(moduleName);
         }
     }
 }

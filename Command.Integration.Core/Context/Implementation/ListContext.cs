@@ -13,7 +13,6 @@
 // limitations under the License.
 //
 
-using ErrorManagement;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Core.Context.Implementation
@@ -23,11 +22,11 @@ namespace Command.Integration.Core.Context.Implementation
     //-----------------------------------------------------------------------
     // The purpose of the implementation is to provide a universal context
     // data storage facility.
-    // The context hosts a separate storage space (store) foreach data typed used.
+    // The context hosts a separate storage space (store) for each data typed used.
     // The first attempt to store data of a given type leads to the creation
     // of the store. The store is organized as a generic type with TKey and TData
     // arguments. In its basic operation the store a single cell for each value
-    // of Tkey.
+    // of TKey.
     // Being a communication mechanism for data producers and users. There are three
     // parties involved in the operation of a store.
     //      - The provider (usually specific contexts play the role) are responsible
@@ -37,7 +36,7 @@ namespace Command.Integration.Core.Context.Implementation
     // The store employs a simplified interface for access to the store, with the assumption
     // that producers and users have arrangement between them on what data is being exchanged
     // and how to use it.
-    // (1)  The provider is an administrator of the store and it orgnaizes the store.
+    // (1)  The provider is an administrator of the store and it organizes the store.
     //      It provides the only access to the store. The store is created when it is called
     //      to operation (by the first producer). Upon establishing this is the first
     //      storage operation, it creates a one-to-one function mapping the data to its key
@@ -80,13 +79,13 @@ namespace Command.Integration.Core.Context.Implementation
             Func<TData, TKey> identifier, TData data) 
             where TKey : notnull
         {
-            // the store already exist by proceeding store would be corrupted
-            // because as a result, the existing map will be lost
-            ErrorManagementExtension.Create()
-                .When(() => _stores.ContainsKey(typeof(TData)))
-                .Notify(ERRORS.REGISTERED_RESOURCE, "Context Data",
-                    typeof(TData).GetFullName())
-                .Throw<InvalidOperationException>();
+            //// the store already exist by proceeding store would be corrupted
+            //// because as a result, the existing map will be lost
+            //ErrorManagementExtension.Create()
+            //    .When(() => _stores.ContainsKey(typeof(TData)))
+            //    .Notify(ERRORS.REGISTERED_RESOURCE, "Context Data",
+            //        typeof(TData).GetFullName())
+            //    .Throw<InvalidOperationException>();
 
             // create the requested store, path the map along
             var contextData = new ContextData<TKey, TData>(identifier);
@@ -155,16 +154,17 @@ namespace Command.Integration.Core.Context.Implementation
         public IEnumerable<TData> GetAll<TKey, TData>(Func<TData,bool> predicate)
             where TKey : notnull
         {
-            if (IsStrict)
-            {
-                ErrorManagementExtension.Create()
-                    .When(() => !_stores.ContainsKey(typeof(TData)))
-                    .Notify(ERRORS.NOT_FOUND, "Context Data of ",
-                        "(key,value): " +
-                        $"({typeof(TKey).Name},{typeof(TData).Name})")
-                    .Throw<ArgumentException>();
-            }
-            else if (!_stores.ContainsKey(typeof(TData)))
+            //if (IsStrict)
+            //{
+            //    ErrorManagementExtension.Create()
+            //        .When(() => !_stores.ContainsKey(typeof(TData)))
+            //        .Notify(ERRORS.NOT_FOUND, "Context Data of ",
+            //            "(key,value): " +
+            //            $"({typeof(TKey).Name},{typeof(TData).Name})")
+            //        .Throw<ArgumentException>();
+            //}
+            //else
+            if (!_stores.ContainsKey(typeof(TData)))
             {
                 return [];
             }
@@ -180,10 +180,10 @@ namespace Command.Integration.Core.Context.Implementation
 
         public void Add<TData>(TData data)
         {
-            ErrorManagementExtension.Create()
-                .When(()=>!HasStorage<TData>())
-                .Notify(ERRORS.NOT_FOUND,
-                "A storage for", typeof(TData).GetFullName());
+            //ErrorManagementExtension.Create()
+            //    .When(()=>!HasStorage<TData>())
+            //    .Notify(ERRORS.NOT_FOUND,
+            //    "A storage for", typeof(TData).GetFullName());
             var store = _stores[typeof(TData)];
             store.Add(data!);
         }

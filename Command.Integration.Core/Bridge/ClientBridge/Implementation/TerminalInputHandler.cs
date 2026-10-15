@@ -38,18 +38,20 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             var serviceBridge = context.GetServiceBridge();
             IDataStoreService dataService = context.GetDataStoreService();
             var channel = dataService.GetChannel<FSMInput>();
-            serviceBridge.Process(channel!);
-            
-            // determine if this is an action terminal or data terminal;
-            if(method.ReturnType == typeof(void))
+            var transitionInverseMap = context.GetTransitionInverseMap();
+            var fsmOutput = serviceBridge.Process(channel!);
+            var methodCall = transitionInverseMap(fsmOutput.Transition);
+            // see if the serviceBridge has identified an error in the input sequence
+            // (syntax error in the underlying FSM;
+            if(fsmOutput.Terminal is not null
+                && !typeof(Exception).IsAssignableFrom(fsmOutput.Terminal.GetType())
+                && methodCall.Method.DeclaringType != typeof(IState)
+                && fsmOutput.Terminal is Exception ex)
             {
-                // temporaly imeidiatly return null
-                return null;
+                throw ex;
             }
 
-            // temporarly use activator to return an output
-            var returnType = method.ReturnType;
-            return returnType.IsValueType? Activator.CreateInstance(returnType) : null;
+            return fsmOutput.Terminal;
         }
     }
 }

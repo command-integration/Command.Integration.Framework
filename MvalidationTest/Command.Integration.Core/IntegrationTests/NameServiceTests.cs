@@ -154,8 +154,10 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             // test data
             var testMethod = ((Expression<Func<TestInterface, Func<string, DateTime, AnotherTestInterface>>>)
                 (i => i.TestMethod)).SelectMethodExpression();
-            IEnumerable<string> testMethodFingerPrint = [typeof(TestInterface).AssemblyQualifiedName!,
-                ..NameServiceHelpers.GetArgumentList(testMethod.Method)];
+            IEnumerable<string> testMethodFingerPrint = [
+                typeof(TestInterface).AssemblyQualifiedName!,
+                ..NameServiceHelpers.GetArgumentList(testMethod.Method),
+                ..NameServiceHelpers.GetGenericArguments(testMethod.Method)];
             var testMethodHash = NameServiceHelpers.GetFingerPrintHash([..
                 testMethodFingerPrint.Order()])[..16];
             var expectedTestMethodName = $"{testMethod.Method.Name}_{testMethodHash}"; 
@@ -177,15 +179,19 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             // test data
             var testMethod1 = ((Expression<Func<TestInterface, Func<string, DateTime, AnotherTestInterface>>>)
                 (i => i.TestMethod)).SelectMethodExpression();
-            IEnumerable<string> testMethodFingerPrint = [typeof(TestInterface).AssemblyQualifiedName!,
-                ..NameServiceHelpers.GetArgumentList(testMethod1.Method)];
+            IEnumerable<string> testMethodFingerPrint = [
+                typeof(TestInterface).AssemblyQualifiedName!,
+                ..NameServiceHelpers.GetArgumentList(testMethod1.Method),
+                ..NameServiceHelpers.GetGenericArguments(testMethod1.Method)
+            ];
             var testMethod1Hash = NameServiceHelpers.GetFingerPrintHash([..
                 testMethodFingerPrint.Order()])[..16];
             var expectedName1 = $"{testMethod1.Method.Name}_{testMethod1Hash}";
 
             var testMethod2 = ((Expression<Func<AnotherTestInterface, Action<string, DateTime>>>)
                 (i => i.TestMethod)).SelectMethodExpression();
-            IEnumerable<string> testMethod2Fingerprint = [typeof(AnotherTestInterface).AssemblyQualifiedName!,
+            IEnumerable<string> testMethod2Fingerprint = [
+                typeof(AnotherTestInterface).AssemblyQualifiedName!,
                  ..NameServiceHelpers.GetArgumentList(testMethod2.Method),
                  ..NameServiceHelpers.GetGenericArguments(testMethod2.Method)];
             var testMethod2Hash = NameServiceHelpers.GetFingerPrintHash([..

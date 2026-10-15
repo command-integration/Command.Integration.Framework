@@ -13,36 +13,28 @@
 // limitations under the License.
 //
 
-
-using Command.Integration.Core.DTO;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Callback
 {
-    public interface ICallbackReceiptor
+    public interface ICallbackReceptor
+        : IOperationHandler
     {
 
-        void Subscribe<TTargetDelegate>(
+        void Subscribe<TRoutingData>(
             ICallbackCoordinationContext context,
-            string eventId,
-            MethodCallExpression methodCall,
-            Delegate callback) where TTargetDelegate: Delegate;
-
-        void Subscribe(ICallbackCoordinationContext context,
-            string eventId,
-            MethodCallExpression methodCall,
-            Action callback,
-            TransitionStage eventType);
+            MethodCallExpression eventMethod,
+            MethodCallExpression callback,
+            object? callbackObject,
+            MethodCallExpression? routingMethod = null,
+            TRoutingData? routingData = default);
 
         void Unsubscribe(
             ICallbackCoordinationContext context,
-            string eventId,
-            MethodCallExpression methodCall,
-            Delegate callback);
+            MethodCallExpression callbackMethod);
         
         void Dispatch(ICallbackCoordinationContext context, 
             MethodCallExpression methodCall,
-            string eventId,
             object?[] arguments);
     }
 }

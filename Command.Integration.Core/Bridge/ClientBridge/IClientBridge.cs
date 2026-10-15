@@ -13,12 +13,12 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Builder;
 using System.Reflection;
 
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IClientBridge
+        : IModule
     {
         TStartState Start<TStartState>()
             where TStartState: class, IState;

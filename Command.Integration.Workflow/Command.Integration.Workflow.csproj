@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Command.Integration.Core\Command.Integration.Core.csproj" />
-    <ProjectReference Include="..\ErrorManagement\ErrorManagement.csproj" />
+    <ProjectReference Include="..\ErrorManagement\Command.Integration.Validation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

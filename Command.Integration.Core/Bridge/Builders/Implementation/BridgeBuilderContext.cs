@@ -17,256 +17,133 @@ using Command.Integration.Core.Bridge.Builders;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using ErrorManagement;
 using Microsoft.Extensions.DependencyInjection;
-using System.IO.Compression;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
-    // ---------------------------------------------------------------------------------
-    //  DOCUMENTATION
-    // ---------------------------------------------------------------------------------
-    // types are stored in KeyValuePair<Type,(TypeSettings)> storage
-    // type settings are any parameters associated with type
-    // these are OnEntry,OnExit, ..., entryTransitions
-    // in order to keep them individually managable let's separate
-    // them into individual storage, thus for each type we have
-    // Type and KeyValuePair<Type,Setting1>, ...,
-    // KeyValuePair<Type, SettingN> storages.
-    // This means we have one list storage for all Types: we add
-    // (not write) to maintain the list
-    // since a maximum of one attribute is associated to a type
-    // we maintain a single value storage: we write (not add)
-    // attibute values. If there is no storage for a particular
-    // setting, the attributes default value (null) is assumed
-    // transitions are more complex, because they have their own
-    // attributes (transition aware OnEntry and OnExit, and OnEntryFrom)
-    // Further more they are defined as one-to-many relationship
-    // on states, which may also have guards defined on them
-    // for this reason transitions are defined on their own list storage
-    // Here is the process for maintenance of storage for FSM configuration
-    // We shall create three separate storage subsystems.
-    // 1. the master bridge-context subsystem
-    //      - maintains overall FSM state
-    //      - serves as facade to the bridge context (abstraction of the
-    //        bridge context)
-    //      - coordinates storage operations affecting the state-context
-    //        and transition-context subsystems
-    // 2. the state bridge-context subsystem
-    //      - maintains state specific storage independetly
-    //      - supports SubstateOf, Permit
-    //      - supports transition agnostic callback OnActivate, OnDeactivate,
-    //        OnEntry, OnExit
-    // 3. the transition bridge-context subsyste,
-    //      - maintains transition specirif storage independently
-    //      - supports AddTransition, Permit, AddGuard operations
-    //      - supports transition aware callbacks: AddOnEntryFrom, 
-    //----------------------------------------------------------------------------------
-    ///TODO: Consolidate SampleBridgeBuilderContext documentation
-    //----------------------------------------------------------------------------------
-    internal class BridgeBuilderContext(IServiceProvider provider)
+    internal class BridgeBuilderContext(
+        IServiceProvider provider,
+        IContext context,
+        IEnvironmentContext environment)
         : IBridgeBuilderContext
     {
-        public const string START_STATE = "StartState";
-        private readonly IContext _context = provider.GetRequiredService<IContext>();
-        private readonly INameService _nameService = 
-            provider.GetRequiredService<INameService>();
-        private readonly IBridgeBulderStateContext _stateContext = 
-            provider.GetRequiredService<IBridgeBulderStateContext>();
-        private readonly IBridgeBuilderTransitionContext _transitionContext =
-            provider.GetRequiredService<IBridgeBuilderTransitionContext>();
-
         public void AddTerminal(Type stateType)
         {
-            _stateContext.CreateState(_context, stateType, true);
+            AddState(
+                GetNameService().CreateName(stateType),
+                new StateConfigurationData(stateType));
         }
 
-        public void CreateOnTransitionCompleted(string name)
+        private void AddState(string stateName, StateConfigurationData data)
         {
-            CreateWorkflowIfDoesnotExist();
-            var settings = _context.GetStoredSettings<string>();
-            settings.Add(_context, string.Empty, name, BridgeConstants.REQUIRED_EVENT);
+            var settings = context.GetStoredSettings<Type>();
+            settings.Add(context, typeof(StateConfigurationData),
+                stateName, data);
         }
-
-        public void CreateOnTransitioned(string name)
+        private Type[] GetAllStates(bool onlyTerminal=false, bool onlyNonTerminal = false)
         {
-            CreateWorkflowIfDoesnotExist();
-            var settings = _context.GetStoredSettings<string>();
-            settings.Add(_context, string.Empty, name, BridgeConstants.REQUIRED_EVENT);
+            var settings = context.GetStoredSettings<Type>();
+            var allStates = settings.GetAllSettings<string, StateConfigurationData>(context,
+                t => t == typeof(StateConfigurationData));
+            var requestedStates = allStates.Where(kvp =>
+            {
+                var interfaces = kvp.Value.State.GetInterfaces();
+                return !(onlyNonTerminal ^ onlyTerminal)
+                || (onlyTerminal && interfaces.Length == 0)
+                || (onlyTerminal && interfaces.All(i => i != typeof(IState)))
+                || (onlyNonTerminal && interfaces.Any(i => i == typeof(IState)));
+            });
+            return [..requestedStates.Select(kvp => kvp.Value.State)];
         }
-
         public Type[] GetAllTerminalStates()
         {
-            return [..
-                _stateContext.GetAllTerminalStates(_context)];
+            return GetAllStates(onlyTerminal: true);
         }
         public Type[] GetAllNonTerminalStates()
         {
-            return [..
-                _stateContext.GetAllNonTerminalStates(_context)];
+            return GetAllStates(onlyNonTerminal:true);
         }
 
         public IBridgeTriggerBuilder GetTriggerBuilder()
         {
-            return provider.GetRequiredService<IBridgeTriggerBuilder>();
+            return environment.GetModule<IBridgeTriggerBuilder>();
         }
 
         void IBridgeBuilderContext.AddNonTerminal(Type nonTerminalType)
         {
-            _stateContext.CreateState(_context, nonTerminalType);
+            AddState(
+                GetNameService().CreateName(nonTerminalType),
+                 new StateConfigurationData(nonTerminalType));
+
         }
 
-        void IBridgeBuilderContext.CreateStartState(Type startState)
+        void IBridgeBuilderContext.SetStartState(Type startState)
         {
-            CreateWorkflowIfDoesnotExist();
-            
-            // adding to workflow
-            var settings = _context.GetStoredSettings<string>();
-            settings.CreateSetting(
-                _context, string.Empty,
-                START_STATE, startState);
-
-            // assuming this is where the start state (as non-terminal) is created;
-            _stateContext.CreateState(_context, startState);
+            // adding to state configuration data
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(
+                context, typeof(WorkflowConfigurationData), 
+                nameof(WorkflowConfigurationData.StartState), startState);
         }
 
-        public IBridgeStateBuilder<TInterface> GetNonTerminalStateBuilder<TInterface>()
+        public IBridgeStateBuilder<TInterface> GetStateBuilder<TInterface>()
         where TInterface : class, IState
         {
-            return provider.GetRequiredService<IBridgeStateBuilder<TInterface>>();
+            return environment.GetModule<IBridgeStateBuilder<TInterface>>();
         }
-        public IBridgeTerminalStateBuilder<TData> GetTerminalStateBuilder<TData>()
+        public void CreateTransition(
+            MethodCallExpression transition,
+            Func<bool>? guard = null)
         {
-            return provider.GetRequiredService<
-                IBridgeTerminalStateBuilder<TData>>();
-        }
-        public IBridgeTerminalStateBuilder GetTerminalStateBuilder()
-        {
-            return provider.GetRequiredService<
-                IBridgeTerminalStateBuilder>();
-        }
-
-        private void CreateWorkflowIfDoesnotExist()
-        {
-            //we need only one such record. it is only used
-            //to setup settings
-            if (!_context.HasStorage<WorkflowConfigurationData?>())
-            {
-                _context.Store<string,WorkflowConfigurationData?>(
-                    key => string.Empty,
-                    null);
-            }
-        }
-
-        public TSetting? GetSetting<TKey, TParameter, TSetting>(
-            TKey key, TParameter parameter)
-            where TKey : notnull
-        {
-            if (typeof(TKey) == typeof(string))
-            {
-                var settings = _context.GetStoredSettings<TKey>();
-                return settings.GetSetting<TParameter, TSetting>(
-                    _context, key, parameter);
-            }
-            if (typeof(TKey) == typeof(Type))
-            {
-                return _stateContext.GetSetting<TParameter, TSetting>(
-                    _context, (key as Type)!, parameter);
-            }
-            if(typeof(TKey) == typeof(MethodCallExpression))
-            {
-                return _transitionContext.GetSetting<TParameter, TSetting>(
-                    _context, (key as MethodCallExpression)!, parameter);
-            }
-            throw new NotSupportedException(
-                $"Supported TKey types are {typeof(Type).GetFullName()} " +
-                $" and {typeof(string).GetFullName()}.");
-        }
-
-        public void AddSetting<TKey, TParameter, TSetting>(TKey key, TParameter parameter,
-            TSetting setting) where TKey : notnull
-        {
-            CreateWorkflowIfDoesnotExist();
-            var settings = _context.GetStoredSettings<TKey>();
-            settings.CreateSetting(_context, key, parameter, setting);
-        }
-
-        public void CreateTransition(MethodCallExpression transition)
-        {
-            var transitionName = _nameService.CreateName(transition);
-            _stateContext.PermitTransition(
-                _context,transitionName,transition);
-            _transitionContext.CreateTransition(
-                _context,transitionName,transition);
+            var settings = context.GetStoredSettings<Type>();
+            settings.Add(context, typeof(TriggerConfigurationData),
+                GetNameService().CreateName(transition),
+                new TriggerConfigurationData(transition, guard));
         }
 
         public INameService GetNameService()
         {
-            return provider.GetRequiredService<INameService>();
+            return environment.GetModule<INameService>();
+        }
+
+        public void CreateGlobalGuard(Func<bool> condition)
+        {
+            var settings = context.GetStoredSettings<Type>();
+            settings.Add(context, typeof(WorkflowConfigurationData),
+                nameof(WorkflowConfigurationData.Guard), condition);
         }
 
         public void AddGuard(
             MethodCallExpression transition, 
             Func<bool> condition)
         {
-            var parameter = nameof(TriggerConfigurationData.Guard);
-            _transitionContext.AddSetting(
-                _context, transition, parameter,condition);
-        }
-
-        public void AddGuardWP(
-            MethodCallExpression transition, 
-            Func<object[], bool> condition)
-        {
-            var parameter = nameof(TriggerConfigurationData.Guard);
-            _transitionContext.AddSetting(
-                _context, transition, parameter,condition);
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(context,
+                typeof(TriggerConfigurationData),
+                GetNameService().CreateName(transition),
+                condition);
         }
 
         public MethodCallExpression[] GetAllTriggers()
         {
-            return [.._transitionContext.GetAll(_context)];
+            var settings = context.GetStoredSettings<Type>();
+            return [..settings.GetAllSettings<string, TriggerConfigurationData>(
+                context,t=>t.Equals(typeof(TriggerConfigurationData)))
+                .Select(kvp=>kvp.Value.Trigger)];
         }
 
         public MethodCallExpression[] GetStateTransitions(Type stateType)
         {
-            return [.._stateContext.GetTransitons(
-                _context, stateType)];
+            return [..GetAllTriggers()
+                .Where(m=>m.Object!.Type.Equals(stateType))];
         }
-
-        public IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TKey, TParameter, 
-            TSetting>(TKey key) where TKey : notnull
-        {
-            if (typeof(TKey) == typeof(string))
-            {
-                var settings = _context.GetStoredSettings<string>();
-                return settings.GetAllSettings<TParameter, TSetting>(
-                    _context, k => k == string.Empty);
-            }
-            if (typeof(TKey) == typeof(Type))
-            {
-                return _stateContext.GetAllSettings<TParameter, TSetting>(
-                    _context, (Type)(object)key);
-            }
-            throw new NotSupportedException(
-                $"Supported TKey types are {typeof(Type).GetFullName()} " +
-                $" and {typeof(string).GetFullName()}.");
-        }
-
         public Func<bool>? GetGuard(MethodCallExpression transition)
         {
-            var nameService = GetNameService();
-            var transitionName = nameService.CreateName(transition);
-            return _transitionContext.GetSetting<string, Func<bool>>(
-                _context, transition, transitionName);
-        }
-        public Func<object[], bool>? GetGuardWP(MethodCallExpression transition)
-        {
-            var nameService = GetNameService();
-            var transitionName = nameService.CreateName(transition);
-            return _transitionContext.GetSetting<string,Func<object[], bool>>(
-                _context, transition, transitionName);
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string, TriggerConfigurationData>(
+                context, typeof(TriggerConfigurationData),
+                GetNameService().CreateName(transition))?.Guard;
         }
 
         public IBridgeBuilderStateHandler GetBridgeBuilderStateHandler()
@@ -281,13 +158,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         public void SetMaximumSequenceLength(int maximumSequenceLength)
         {
-            CreateWorkflowIfDoesnotExist();
-
             // adding to workflow
-            var settings = _context.GetStoredSettings<string>();
-            settings.CreateSetting(
-                _context, string.Empty,
-                nameof(ClientBridgeConfiguration.MaximumSequenceLength), 
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(
+                context, typeof(WorkflowConfigurationData),
+                nameof(WorkflowConfigurationData.MaximumSequenceLength),
                 maximumSequenceLength);
 
         }
@@ -297,88 +172,54 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             return provider.GetRequiredService<IFSMDiscoverer<TState>>();
         }
 
-        public void CreateTransition(MethodCallExpression transition,
-            Action<MethodCallExpression> transitionEventHandler)
+        public void CreateModule(string moduleName)
         {
-            var nameService = GetNameService();
-            _transitionContext.AddSetting(_context, transition, 
-                nameof(TriggerConfigurationData.OnTransitionWP),
-                transitionEventHandler);
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(context, typeof(WorkflowConfigurationData),
+                nameof(WorkflowConfigurationData.ModuleName),
+                moduleName);
         }
 
-        public void CreateTransition(MethodCallExpression transition, 
-            Action transitionEventHandler)
+        public void SetMasterState(Type stateType, Type masterType)
         {
-            var nameService = GetNameService();
-            var transitionName = nameService.CreateName(transition);
-            _transitionContext.CreateTransition(_context,transitionName,
-                transition);
-            _transitionContext.AddSetting(_context, transition,
-                transitionName, transitionEventHandler);
+            var settings = context.GetStoredSettings<Type>();
+            settings.Set(context, typeof(StateConfigurationData),
+                GetNameService().CreateName(stateType),
+                new StateConfigurationData(stateType, masterType));
         }
 
-        public void AddOnTransitionWP(MethodCallExpression methodCall)
+        public WorkflowConfigurationData GetWorkflowConfigurationData()
         {
-            var name = nameof(TriggerConfigurationData.OnTransitionWP);
-            _transitionContext.AddSetting(_context, methodCall,
-                name, BridgeConstants.REQUIRED_EVENT);
+            var settings = context.GetStoredSettings<Type>();
+            var workflowData = new WorkflowConfigurationData(
+                settings.GetSetting<string, string>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.ModuleName))!,
+                settings.GetSetting<string, Type>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.StartState))!,
+                GetAllNonTerminalStates(),
+                GetAllTerminalStates(),
+                GetAllTriggers(),
+                [..settings.GetAllSettings<string,StateConfigurationData>(context)
+                    .Select(kvp=>kvp.Value)],
+                [..settings.GetAllSettings<string,TriggerConfigurationData>(context)
+                    .Select(kvp=>kvp.Value)],
+                settings.GetSetting<string, int>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.MaximumSequenceLength)),
+                settings.GetSetting<string, Func<bool>?>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.Guard)));
+            return workflowData;
         }
 
-        public void AddOnTransition(MethodCallExpression methodCall)
+        public bool ContainsState(Type stateType)
         {
-            var name = nameof(TriggerConfigurationData.OnTransition);
-            _transitionContext.AddSetting(_context, methodCall, name,
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public bool HasCallback(MethodCallExpression transition, string name)
-        {
-            var settings = _context.GetStoredSettings<MethodCallExpression>();
-            var transtionSettings = settings.GetAllSettings<string, string>(
-                _context,Comparer(transition));
-            return transtionSettings.Any(kvp =>kvp.Key == name);
-        }
-
-        public bool HasCallback(string name)
-        {
-            var settings = _context.GetStoredSettings<string>();
-            return settings.GetAllSettings<string,string>(_context, _ => true)
-                .Any(kvp => kvp.Key == name);
-        }
-
-        public bool HasCallback(Type stateType, string name)
-        {
-            var settings = _context.GetStoredSettings<Type>();
-            return settings.GetAllSettings<string, string>(
-                _context, s => s == stateType).Any(kvp => kvp.Key == name);
-        }
-
-        public void AddOnEntryFrom(Type stateType, MethodCallExpression methodCall)
-        {
-            var name = nameof(StateConfigurationData.OnEntryFrom);
-            _stateContext.AddSetting(_context, stateType, name, methodCall);
-        }
-
-        public void AddOnEntryFromWP(Type stateType, MethodCallExpression methodCall)
-        {
-            var name = nameof(StateConfigurationData.OnEntryFromWP);
-            _stateContext.AddSetting(_context, stateType, methodCall,name);
-        }
-
-        private Func<MethodCallExpression,bool> Comparer(MethodCallExpression desiredMethodCall)
-        {
-            return methodCall =>
-            {
-                var desiredParameters = desiredMethodCall.Method.GetParameters();
-                var methodCallParameters = methodCall.Method.GetParameters();
-                return methodCall.Object!.Type == desiredMethodCall.Object!.Type
-                    && methodCall.Method.ReturnType == desiredMethodCall.Method.ReturnType
-                    && methodCall.Method == desiredMethodCall.Method;
-                    //&& methodCallParameters.Length == desiredParameters.Length
-                    //&& methodCallParameters.Zip(desiredParameters).All(
-                    //    zip => zip.First.Name == zip.Second.Name
-                    //    && zip.First.ParameterType == zip.Second.ParameterType);
-            };
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string,StateConfigurationData>(
+                context, typeof(StateConfigurationData),
+                GetNameService().CreateName(stateType)) != null;
         }
     }
 }

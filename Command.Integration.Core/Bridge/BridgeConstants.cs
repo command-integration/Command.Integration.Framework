@@ -19,5 +19,11 @@ namespace Command.Integration.Core.Bridge
     {
         public const string WORKFLOW_CONFIGURATION_DATA = "workflow-configuration-data";
         public const string REQUIRED_EVENT = "RequiredEvent";
+        public const string MODULE_NAME = "ModuleName";
+        public const string START_STATE = "StartState";
+        public const string GLOBAL_GUARD = "GlobalGuard";
+        internal const string MAXIMUM_SEQUENCE_LENGTH = "MaximumSequenceLength";
+
+        public const int STATELESS_TRANSITION_CYCLE_LENGTH = 3;
     }
 }

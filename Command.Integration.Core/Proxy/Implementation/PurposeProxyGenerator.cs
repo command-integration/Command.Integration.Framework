@@ -24,8 +24,13 @@ namespace Command.Integration.Core.Proxy.Implementation
             where TInterface: class
         {
             // get and execute handler
+            return (TInterface)Generate(typeof(TInterface), target, purpose);
+        }
+
+        public object Generate(Type interfaceType, object target, InterceptionType purpose)
+        {
             IProxyGenerationHandler handler = context.GetProxyGenerationHandler();
-            return handler.Generate(context, target, purpose);
+            return handler.Generate(context, interfaceType, target, purpose);
         }
     }
 }

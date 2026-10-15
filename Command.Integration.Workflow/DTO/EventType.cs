@@ -21,7 +21,5 @@ namespace Command.Integration.Workflow.DTO
         Regular = 1,
         Internal = 2,
         Guarded = 4,
-        Payload = 8,
-        Callback = 16,
     }
 }

@@ -18,6 +18,7 @@ using System.Reflection;
 namespace Command.Integration.Core.NameService
 {
     public interface ITypeNameCreator
+        : IOperationHandler
     {
         string CreateTypeName(INameStoreContext context, Type type);
         string CreateMethodCallCaptureName(INameStoreContext context, MethodInfo method);

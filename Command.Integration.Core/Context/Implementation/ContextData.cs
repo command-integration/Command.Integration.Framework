@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-using ErrorManagement;
+using Command.Integration.Core.Extensions;
 
 namespace Command.Integration.Core.Context.Implementation
 {
@@ -28,10 +28,10 @@ namespace Command.Integration.Core.Context.Implementation
 
         public ContextData(Func<TData, TKey> map)
         {
-            ErrorManagementExtension.Create()
-                .When(() => map == null )
-                .Notify(ERRORS.IS_REQUIRED, nameof(map))
-                .Throw<ArgumentException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => map == null )
+            //    .Notify(ERRORS.IS_REQUIRED, nameof(map))
+            //    .Throw<ArgumentException>();
 
             _map = map;
 

@@ -18,6 +18,7 @@ using Command.Integration.Core.DTO;
 namespace Command.Integration.Core.Builder
 {
     public interface IConfigurable
+        : IModule
     {
         void Configure(ConfigurationSetting settings);
     }

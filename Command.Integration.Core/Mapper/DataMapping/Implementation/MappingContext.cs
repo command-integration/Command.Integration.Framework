@@ -24,7 +24,7 @@ namespace Command.Integration.Core.Mapper.DataMapping.Implementation
             return provider.GetRequiredService<IMappingBuilder<TTarget,TSource>>();
         }
 
-        public IRecordMapper GetMappingHandler()
+        public IRecordMapper GetRecordMapper()
         {
             return provider.GetRequiredService<IRecordMapper>();
         }

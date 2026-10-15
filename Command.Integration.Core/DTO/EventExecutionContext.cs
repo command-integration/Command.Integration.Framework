@@ -19,8 +19,7 @@ namespace Command.Integration.Workflow.DTO
 {
     public record EventExecutionContext(
         object?[] Payload,
-        MethodCallExpression MethodCallExpression,
-        string? EventComponentId = null
+        MethodCallExpression MethodCall
     );
 
 }

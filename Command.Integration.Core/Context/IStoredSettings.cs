@@ -33,7 +33,7 @@ namespace Command.Integration.Core.Context
             IContext context, 
             TDataKey key, 
             TParameter parameter, 
-            TSetting setting);
+            TSetting setting) where TParameter : notnull;
 
         /// <summary>
         /// Sets the provided in <paramref name="setting"/> value in the datastore.
@@ -48,11 +48,11 @@ namespace Command.Integration.Core.Context
         /// <param name="data">Identifying the store</param>
         /// <param name="parameter">Identifying the value</param>
         /// <param name="setting">The value of the setting</param>
-        void CreateSetting<TParameter, TSetting>(
+        void Set<TParameter, TSetting>(
             IContext context, 
             TDataKey data, 
             TParameter parameter, 
-            TSetting setting);
+            TSetting setting) where TParameter : notnull;
 
         /// <summary>
         /// Fetches the latest value of the setting
@@ -66,7 +66,7 @@ namespace Command.Integration.Core.Context
         TSetting? GetSetting<TParameter, TSetting>(
             IContext context, 
             TDataKey data, 
-            TParameter parameter);
+            TParameter parameter) where TParameter : notnull;
 
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace Command.Integration.Core.Context
         /// <param name="context"></param>
         /// <returns></returns>
         IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TParameter, 
-            TSetting>(IContext context);
+            TSetting>(IContext context) where TParameter : notnull;
 
         /// <summary>
         /// Fetches all settings accross all data stores of the same TDataKey type, for
@@ -89,15 +89,15 @@ namespace Command.Integration.Core.Context
         /// <param name="predicate"></param>
         /// <returns></returns>
         IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TParameter, TSetting>(
-            IContext context, Func<TDataKey, bool> predicate);
-        
+            IContext context, Func<TDataKey, bool> predicate) where TParameter : notnull;
+
         /// <summary>
         /// Removes all settings of the specific TDataKey type from the context
         /// </summary>
         /// <typeparam name="TParameter"></typeparam>
         /// <typeparam name="TSetting"></typeparam>
         /// <param name="context"></param>
-        void Remove<TParameter, TSetting>(IContext context);
+        void Remove<TParameter, TSetting>(IContext context) where TParameter : notnull;
 
         /// <summary>
         /// Remove the specified setting value from the context. If the setting 

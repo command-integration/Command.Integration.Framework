@@ -19,6 +19,7 @@ using System.Reflection;
 namespace Command.Integration.Core.Data
 {
     public interface IMethodDataTypeGenerator
+        : IOperationHandler
     {
         MethodToDataFactoryMapping GenerateMap(IDataStoreContext context, MethodInfo method);
     }

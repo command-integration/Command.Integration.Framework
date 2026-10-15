@@ -16,6 +16,7 @@
 namespace Command.Integration.Core.Builder
 {
     public interface IConfigurator<in TProduct>
+        : IModule
         where TProduct : class, IConfigurable
     {
         void Configure(TProduct product);

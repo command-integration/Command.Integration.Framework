@@ -13,9 +13,7 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.DTO;
 using Stateless;
-using Stateless.Graph;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
@@ -47,6 +45,10 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             // set the undergoing transition for transition and subsequent
             // steady state events
             context.SetCurrentTransition(trigger);
+
+            // notify filter that a transition is about to begin
+            IReentryTransitionFilter filter = context.GetReentryTransitionFilter();
+            filter.StartTransition();
 
             // fire
             machine!.Fire(trigger);

@@ -14,60 +14,48 @@
 //
 
 using Command.Integration.Core.Bridge.Builder;
-using Command.Integration.Core.Bridge.Builder.Implementation;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
-using ErrorManagement;
-using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 {
-    internal class ClientBridgeConfigurator(IBridgeBuilderContext context)
-        : IConfigurator<ClientBridge>
+    internal class ClientBridgeConfigurator
+        : IConfigurator<ClientBridge>, IConfigurationContext
     {
+        public void SetConfigurationContext(object configurationContext)
+        {
+            if(configurationContext is IBridgeBuilderContext context)
+            {
+                Context = context;
+            }
+            else 
+            {
+                throw new InvalidOperationException(
+                    $"{nameof(ClientBridge)} uses only {nameof(IBridgeBuilderContext)}.");
+            }
+        }
+
         void IConfigurator<ClientBridge>.Configure(ClientBridge clientBridge)
         {
             // get the configuration setting containing the workflow configuration data
             var setting = CreateClientConfigurationSetting();
             clientBridge.Configure(setting);
         }
+
+        private IBridgeBuilderContext? Context { get; set; }
         private ConfigurationSetting CreateClientConfigurationSetting()
         {
-            // retrieving pieces of data required to build the workflow configuration
-            // data
-            //  1.  states 
-            Type[] terminalStates = context.GetAllTerminalStates();
-            Type[] nonTerminalStates = context.GetAllNonTerminalStates();
-            Type startState = context.GetSetting<string, string, Type>(
-                string.Empty,
-                BridgeBuilderContext.START_STATE)!;
+            // retrieving workflow configuration data
+            var workflowConfigurationData = Context!.GetWorkflowConfigurationData();
 
-            //  2. transitions
-            MethodCallExpression[] transitions = context.GetAllTriggers();
-
-            //  3. maximum allowed sequence length
-            int maximumSequenceLength = context.GetSetting<string, string, int>(
-                string.Empty,
-                nameof(ClientBridgeConfiguration.MaximumSequenceLength));
-
-            //  4. check valid maximum sequence length
-            ErrorManagementExtension.Create()
-                .When(() => maximumSequenceLength <= 0)
-                .Notify(ERRORS.SHOULD_BE, nameof(maximumSequenceLength), "positive.")
-                .Throw<ArgumentException>();
-
-            // assembling client bridge condiguration
-            //  5. client bridge configuration data
+            // create client configuration settings
             ClientBridgeConfiguration clientConfiguration =
-                new(terminalStates, nonTerminalStates,
-                    startState, transitions, maximumSequenceLength);
-
-            // 6. check the validity of the configuration data :
-            //    - an FSM should have a start state,
-            //    - an FSM should have at least one terminal state,
-            //    - an FSM should have at least one transition,
-
-            //  7. create and return configuration setting
+                new(
+                    workflowConfigurationData.TerminalStates, 
+                    workflowConfigurationData.NonTerminalStates,
+                    workflowConfigurationData.StartState,
+                    workflowConfigurationData.Triggers,
+                    workflowConfigurationData.MaximumSequenceLength);
             
             return  clientConfiguration;
         }

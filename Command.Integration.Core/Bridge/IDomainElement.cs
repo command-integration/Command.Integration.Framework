@@ -15,13 +15,14 @@
 
 using Command.Integration.Core.Extensions;
 using System.Linq.Expressions;
-using System.Reflection;
 
 namespace Command.Integration.Core.Bridge
 {
     public interface IDomainElement
     {
         string Name { get; }
+        MethodCallExpression? RoutingMethod { get; }
+        MethodCallExpression EventMethod { get; }
     }
 
     public interface IDomain
@@ -34,6 +35,5 @@ namespace Command.Integration.Core.Bridge
             ((Expression<Func<Domain, Action>>)(d => d.TransitionLessMethod))
                 .SelectMethodExpression();
         private void TransitionLessMethod() { }
-
     }
 }

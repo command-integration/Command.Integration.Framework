@@ -18,15 +18,13 @@ using Command.Integration.Core.Bridge.Builder;
 namespace Command.Integration.Core.Bridge.Builders
 {
     public interface IBridgeBuilderHandler
+        : IOperationHandler
     {
-        void OnTransitioned(IBridgeBuilderContext context);
-        
-        void OnTransitionCompleted(IBridgeBuilderContext context);
-
         void CreateStartState(IBridgeBuilderContext context, Type stateType);
         void AddNonTerminal(IBridgeBuilderContext context, Type stateType);
 
         void AddTerminal(IBridgeBuilderContext context, Type stateType);
         void SetMaximumSequenceLength(IBridgeBuilderContext context, int maximumSequenceLength);
+        void AddGuard(IBridgeBuilderContext context, Func<bool> guard);
     }
 }

@@ -20,6 +20,7 @@ namespace Command.Integration.Core.DTO
     {
         // capturing data entering(call parameters) and exiting(returned) intercepted 
         // object
-        DataFlow = 0
+        DataFlow = 1,
+        RequestValidation  = 2,
     }
 }

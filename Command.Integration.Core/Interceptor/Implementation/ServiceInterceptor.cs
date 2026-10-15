@@ -35,7 +35,6 @@ namespace Command.Integration.Core.Interceptor.Implementation
             {
                 store.CaptureMethodReturn(method, invocation.ReturnValue);            
             }
-            //invocation.Proceed();
             
         }
     }

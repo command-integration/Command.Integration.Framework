@@ -13,7 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.NameService;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Core.NameService.Implementation

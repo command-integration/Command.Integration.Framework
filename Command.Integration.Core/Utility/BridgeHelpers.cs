@@ -13,9 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Mapper.MappingFactory;
-using ErrorManagement;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Utility
@@ -25,22 +22,22 @@ namespace Command.Integration.Core.Utility
         public static Func<MethodCallExpression, Type> TransitionDeparture => (methodCall)
             =>
         {
-            ErrorManagementExtension.Create()
-                .When(() => methodCall == null)
-                .Notify(ERRORS.IS_REQUIRED, nameof(methodCall))
-                .When(() => methodCall.Object == null
-                    || !typeof(IState).IsAssignableFrom(
-                        methodCall.Object.Type))
-                .Notify(ERRORS.SHOULD_BE,
-                    $"{nameof(MethodCallExpression.Object)} property" +
-                        $"{nameof(methodCall)}",
-                    $"an implementation of {nameof(IState)}.")
-                .Throw<ArgumentException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => methodCall == null)
+            //    .Notify(ERRORS.IS_REQUIRED, nameof(methodCall))
+            //    .When(() => methodCall.Object == null
+            //        || !typeof(IState).IsAssignableFrom(
+            //            methodCall.Object.Type))
+            //    .Notify(ERRORS.SHOULD_BE,
+            //        $"{nameof(MethodCallExpression.Object)} property" +
+            //            $"{nameof(methodCall)}",
+            //        $"an implementation of {nameof(IState)}.")
+            //    .Throw<ArgumentException>();
             return methodCall.Object!.Type;
         };
 
 
-        public static Func<TData, TResult> CreateMapper<TData, TResult>(Dictionary<TData, TResult> dict)
+        public static Func<TData, TResult> CreateMapper<TData, TResult>(Dictionary<TData, TResult> dict, bool showResult=false)
             where TData : notnull
         {
             ConstantExpression dictConstant = Expression.Constant(dict, typeof(Dictionary<TData, TResult>));
@@ -51,27 +48,8 @@ namespace Command.Integration.Core.Utility
                 dictConstant, indexerMethod, keyParam);
 
             var lambda = Expression.Lambda<Func<TData, TResult>>(lookupExpression, keyParam);
-            return lambda.Compile();
-        }
 
-        public static object?[] BuildArgumentList(IMappingFactoryContext context,
-            params (string argumentName, Type argument, object source)[] arguments)
-        {
-            return [.. arguments.Select(arg => {
-                var argumentType = arg.argument;
-                var argumentName = arg.argumentName;
-                if(arg.source != null)
-                {
-                    var sourceType = arg.source.GetType();
-                    Func<object,object>? function = context.GetMappingFunction(
-                        sourceType, argumentName); 
-                    if(function != null){
-                        return function!(arg.source);
-                    }
-                    return arg.source;
-                }
-                return arg.source;
-            })];
+            return lambda.Compile();
         }
     }
 }

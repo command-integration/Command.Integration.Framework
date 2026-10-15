@@ -18,6 +18,7 @@ using Castle.DynamicProxy;
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface INonTerminalProxyHandler
+        : IOperationHandler
     {
         object Generate(IClientBridgeContext context, Type returnType, IInterceptor interceptor);
     }

@@ -13,8 +13,8 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.DTO;
 using System.Linq.Expressions;
+using Command.Integration.Core.Extensions;
 
 namespace Command.Integration.Core.Bridge.Callback.Implementation
 {
@@ -22,37 +22,75 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
         ICallbackCoordinationContext context)
         : ICallbackCoordinator, ICallbackCoordinatorInternal
     {
-        public void Subscribe<TTargetDelegate>(
-            string eventId,
-            MethodCallExpression methodCall,
-            Delegate callback)
-        where TTargetDelegate : Delegate
+        public void Subscribe<TEvent, TEventDelegate, TListener, TRoutingData>(
+            Expression<Func<TEvent, TEventDelegate>> eventMethod,
+            Expression<Func<TListener, TEventDelegate>> callbackMethod,
+            TListener? listener,
+            Expression<
+                Func<TEvent, Func<object?[], TRoutingData>>> routingMethod,
+            TRoutingData route)
+        where TEvent : class, IDomainElement
+        where TListener : class
+        where TEventDelegate : Delegate
         {
-            var receiptor = context.GetCallbackReceiptor();
-            receiptor.Subscribe<TTargetDelegate>(context, eventId, methodCall, callback);
+
+            var receptor = context.GetCallbackReceptor();
+            receptor.Subscribe(
+                context, eventMethod.SelectMethodExpression(), 
+                callbackMethod.SelectMethodExpression(), 
+                listener,
+                routingMethod.SelectMethodExpression(), route);
         }
 
-        public void Subscribe(
-            string eventId,
-            MethodCallExpression methodCall,
-            Action callback,
-            TransitionStage eventType = TransitionStage.Transition)
+        public void Subscribe<TEvent, TState, TTransition, TListener, TCallbackDelegate>(
+            Expression<Func<TState, TTransition>> eventMethod,
+            Expression<Func<TListener, TCallbackDelegate>> callbackMethod,
+            TListener? listener)
+        where TEvent : IDomainElement
+        where TState : class, IState
+        where TListener : class
+        where TTransition : Delegate
+        where TCallbackDelegate : Delegate
         {
-            var receiptor = context.GetCallbackReceiptor();
-            receiptor.Subscribe(context, eventId, methodCall, callback,eventType);
+            var eventMethodCall = eventMethod.SelectMethodExpression();
+            var callbackMethodCall = callbackMethod.SelectMethodExpression();
+            var eventAction = eventMethodCall.ToActionDelegate(out _);
+            var callbackAction = callbackMethodCall.ToActionDelegate(out _);
+            if(callbackAction != eventAction && callbackAction != typeof(Action))
+            {
+                throw new ArgumentException();
+            }
+            var receptor = context.GetCallbackReceptor();
+            receptor.Subscribe<object>(context, eventMethodCall, 
+                callbackMethodCall,listener);
         }
-        public void Unsubscribe(string eventId, MethodCallExpression methodCall,
-            Delegate callback)
+
+        public void Subscribe<TEvent, TEventDelegate, TListener>(
+            Expression<Func<TEvent, TEventDelegate>> eventMethod,
+            Expression<Func<TListener, TEventDelegate>> callbackMethod,
+            TListener? listener)
+        where TEvent : class, IDomainElement
+        where TListener : class
+        where TEventDelegate : Delegate
         {
-            var receiptor = context.GetCallbackReceiptor();
-            receiptor.Unsubscribe(context, eventId, methodCall, callback);
+            var eventMethodCall = eventMethod.SelectMethodExpression();
+            var callbackMethodCall = callbackMethod.SelectMethodExpression();
+            var receptor = context.GetCallbackReceptor();
+            receptor.Subscribe<object>(context, eventMethodCall,
+                callbackMethodCall,listener);
+        }
+
+        public void Unsubscribe(MethodCallExpression callbackMethod)
+        {
+            var receptor = context.GetCallbackReceptor();
+            receptor.Unsubscribe(context, callbackMethod);
         }
 
         void ICallbackCoordinatorInternal.Dispatch(
-            MethodCallExpression expression, string eventId, object?[] arguments)
+            MethodCallExpression methodCall, object?[] arguments)
         {
-            ICallbackReceiptor handler = context.GetCallbackReceiptor();
-            handler.Dispatch(context, expression, eventId, arguments);
+            ICallbackReceptor handler = context.GetCallbackReceptor();
+            handler.Dispatch(context, methodCall, arguments);
         }
     }
 }

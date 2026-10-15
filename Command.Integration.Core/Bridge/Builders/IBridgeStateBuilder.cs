@@ -13,7 +13,6 @@
 // limitations under the License.
 //
 
-using System.Linq.Expressions;
 
 // clients interfaces are defind by the client. The bridge requires their types
 // to be able to create dynamic implementations for them.
@@ -21,21 +20,12 @@ using System.Linq.Expressions;
 // of the tool.
 namespace Command.Integration.Core.Bridge.Builder
 {
-
     public interface IBridgeStateBuilder<TInterface>
+        : IModule
         where TInterface : class, IState
     {
-        IBridgeStateBuilder<TInterface> SubstateOf<TMaster>()
+        IBridgeStateBuilder<TInterface> SubStateOf<TMaster>()
             where TMaster : class, IState;
-        IBridgeStateBuilder<TInterface> OnActivate();
-        IBridgeStateBuilder<TInterface> OnDeactivate();
-        IBridgeStateBuilder<TInterface> OnEntry();
-        IBridgeStateBuilder<TInterface> OnEntryWP();
-        IBridgeStateBuilder<TInterface> OnExit();
-        IBridgeStateBuilder<TInterface> OnExitWP();
-        IBridgeStateBuilder<TInterface> OnEntryFrom(MethodCallExpression methodCall);
-        IBridgeStateBuilder<TInterface> OnEntryFromWP(MethodCallExpression methodCall);
-        IBridgeTriggerBuilder Permit(MethodCallExpression transition);
     }
 
 }

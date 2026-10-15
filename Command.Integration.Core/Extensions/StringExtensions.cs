@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core.DTO;
-using ErrorManagement;
 using System.Text.RegularExpressions;
 
 namespace Command.Integration.Core.Extensions
@@ -178,13 +177,13 @@ namespace Command.Integration.Core.Extensions
 
         private static void ValidateIdentifier(string name)
         {
-            ErrorManagementExtension.Create()
-                .When(() => string.IsNullOrEmpty(name)
-                    || !StringIdentifierValidation.IsValidIdentifier(name)
-                    || name.StartsWith("_"))
-                .Notify(ERRORS.SHOULD_BE, nameof(name),
-                    "an identifier to represent a configuration setting name.")
-                .Throw<InvalidOperationException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => string.IsNullOrEmpty(name)
+            //        || !StringIdentifierValidation.IsValidIdentifier(name)
+            //        || name.StartsWith("_"))
+            //    .Notify(ERRORS.SHOULD_BE, nameof(name),
+            //        "an identifier to represent a configuration setting name.")
+            //    .Throw<InvalidOperationException>();
         }
 
         private static IEnumerable<string> BreakToParts(string name, string breaker)
@@ -208,12 +207,12 @@ namespace Command.Integration.Core.Extensions
             else
             {
                 var supportedConventions = Enum.GetNames<NamingConvention>();
-                ErrorManagementExtension.Create()
-                    .When(() => true)
-                    .Notify(ERRORS.DOESNOT_CONTAIN,
-                        $"Supperted naming conventions: ({string.Join(",", supportedConventions)})",
-                        name)
-                    .Throw<ArgumentException>();
+                //ErrorManagementExtension.Create()
+                //    .When(() => true)
+                //    .Notify(ERRORS.DOESNOT_CONTAIN,
+                //        $"Supperted naming conventions: ({string.Join(",", supportedConventions)})",
+                //        name)
+                //    .Throw<ArgumentException>();
                 currentBreaker = string.Empty;
             }
         }

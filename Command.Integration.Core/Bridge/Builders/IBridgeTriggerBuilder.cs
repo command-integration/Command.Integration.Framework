@@ -22,22 +22,11 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeTriggerBuilder
+        : IModule
     {
         // applies a guard on the current transition
         // the current transition is accessed from the context
         IBridgeTriggerBuilder If(MethodCallExpression methodCall, 
-            Func<object[], bool> condition);
-        
-        IBridgeTriggerBuilder If(MethodCallExpression methodCall, 
             Func<bool> condition);
-        
-        IBridgeTriggerBuilder OnTransition(MethodCallExpression methodCall);
-        
-        IBridgeTriggerBuilder OnTransitionWP(MethodCallExpression methodCall);
-        
-        IBridgeTriggerBuilder OnTransitionIf(MethodCallExpression methodCall,
-            Func<object[], bool> condition);
-        IBridgeTriggerBuilder OnTransitionWPIf(MethodCallExpression methodCall,
-            Func<object[], bool> condition);
     }
 }

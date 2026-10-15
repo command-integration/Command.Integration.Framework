@@ -17,7 +17,9 @@
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
+using Command.Integration.Core.NameService;
 using Command.Integration.Core.Proxy;
+using Command.Integration.Environment.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using MvalidationTest.TestSetup;
 
@@ -34,7 +36,8 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             services.AddCoreDataContextServices();
             services.AddCoreNameStoreServices();
             services.AddCoreDataStoreServices();
-            services.AddCoreProxyService();
+            services.AddCoreProxyServices();
+            services.AddValidationEnvironment();
         }
 
         protected override void ReplaceServices(ServiceCollection services)
@@ -44,19 +47,25 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
 
     public interface IDummyService
     {
-        void TestMethod(string someArgument, int anotherArgument);
-        void PermutationTestMethod(int age, string name);
+        void FirstTestClass(string someArgument, int anotherArgument);
+        void FirstTestClassPermuted(int age, string name);
+        void SecondTestClass(string someArgument, DateTime anotherArgument);
     }
 
     // we are only interested to create a proxy wrapping this class
     public class DummyService : IDummyService
     {
-        public void PermutationTestMethod(int age, string name)
+        public void FirstTestClassPermuted(int age, string name)
         {
         }
 
-        public void TestMethod(string someArgument, int anotherArgument)
+        public void FirstTestClass(string someArgument, int anotherArgument)
         {
+        }
+
+        public void SecondTestClass(string someArgument, DateTime anotherArgument)
+        { 
+        
         }
     }
     //------------------------------------------------------------
@@ -72,7 +81,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
     //      parameters. Example: command-name (ICommand and IDataSource
     //      have this parameter which needs to be set outside the DI
     // 2.   IConfigurationStore object plays the role of a repository
-    //      where Configurors deposit the change in a configuration
+    //      where Configurators deposit the change in a configuration
     //      parameter.
     // 3.   IConfigurationVisitor object (upon acceptance) visits each
     //      configurable item with a IConfigurationAction object
@@ -123,7 +132,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
         //      IBuilderFactory and the Configure method of the IConfigurator
         //      services.
         //      - in response IConfigurator applies directly applies the configuration
-        //      mechanizm (without involving the IConfigurationStore service)
+        //      mechanism (without involving the IConfigurationStore service)
         //      - it call the accept method of product's IConfigurable method, with each of it's
         //      configuration parameters using a specialized initialization visitor service.
         //      loaded with the particular configuration parameter's configuration
@@ -135,7 +144,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
         public void TestDatastoreWithInterception()
         {
             // test data
-            var method = typeof(IDummyService).GetMethod(nameof(IDummyService.TestMethod));
+            var method = typeof(IDummyService).GetMethod(nameof(IDummyService.FirstTestClass));
             object?[] callArgument = ["Argument", 15];
 
             // setup fixture
@@ -152,7 +161,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             MethodToDataFactoryMapping dataFactoryMap = dataService.ConfigureMethodCall(method);
 
             // 4. run the method on the proxy
-            proxy.TestMethod("Argument", 15);
+            proxy.FirstTestClass("Argument", 15);
 
             // 5. get the channel to which the captured data is produced
             var channel = (IDataChannel)Provider.GetRequiredService(
@@ -169,14 +178,36 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
         }
 
         [Fact]
+        public void TestMethodPayloadRecordEquivalence()
+        {
+
+            var method1 = typeof(IDummyService).GetMethod(nameof(IDummyService.FirstTestClass))!;
+            var method2 = typeof(IDummyService).GetMethod(nameof(IDummyService.FirstTestClassPermuted))!;
+            var method3 = typeof(IDummyService).GetMethod(nameof(IDummyService.SecondTestClass))!;
+            
+            var nameService = Provider.GetRequiredService<INameService>();
+            var dataStore = Provider.GetRequiredService<IDataStoreService>();
+
+            var methodName1 = nameService.CreateName(method1);
+            var methodName2 = nameService.CreateName(method2);
+            var methodName3 = nameService.CreateName(method3);
+
+            var mapping1 = dataStore.ConfigureMethodCall(method1)!;
+            var mapping2 = dataStore.ConfigureMethodCall(method2)!;
+            var mapping3 = dataStore.ConfigureMethodCall(method3)!;
+            Assert.Equal(mapping1.TargetDataType, mapping2.TargetDataType);
+            Assert.NotEqual(mapping1.TargetDataType, mapping3.TargetDataType);
+            
+        }
+        [Fact]
         public void TestInterceptionsWithSharedData()
         {
             // test data
-            var method1 = typeof(IDummyService).GetMethod(nameof(IDummyService.TestMethod));
+            var method1 = typeof(IDummyService).GetMethod(nameof(IDummyService.FirstTestClass));
 
             object?[] callArgument1 = ["Argument", 15];
 
-            var method2 = typeof(IDummyService).GetMethod(nameof(IDummyService.PermutationTestMethod));
+            var method2 = typeof(IDummyService).GetMethod(nameof(IDummyService.FirstTestClassPermuted));
 
             object?[] callArgument2 = [25, "Fullname"];
 
@@ -195,7 +226,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             MethodToDataFactoryMapping dataFactoryMap1 = dataService
                 .ConfigureMethodCall(method1);
 
-            // 4. configue an other method with the permutation of the same
+            // 4. configure an other method with the permutation of the same
             // data
             MethodToDataFactoryMapping dataFactoryMap2 = dataService
                 .ConfigureMethodCall(method2);
@@ -203,8 +234,8 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             // 5. call the methods on the proxy expecting the captured data
             // will be routed to the same channel because the same recotd type
             // is used 
-            proxy.TestMethod("Argument", 15);
-            proxy.PermutationTestMethod(25, "Fullname");
+            proxy.FirstTestClass("Argument", 15);
+            proxy.FirstTestClassPermuted(25, "Fullname");
 
             // 6. get the channel to which the captured data are produced
             var channel = (IDataChannel)Provider.GetRequiredService(

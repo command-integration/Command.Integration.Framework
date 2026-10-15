@@ -22,7 +22,7 @@ namespace Command.Integration.Core.Extensions
     {
         public static MethodCallExpression ToCallExpression(this MethodInfo method, Type declaring)
         {
-            var inputParameter = Expression.Parameter(declaring, "state");
+            var inputParameter = Expression.Parameter(declaring, ExtensionConstants.METHODCALL_EXPRESSION_PARAMETER_NAME);
             ParameterExpression[] methodParameters = [..method.GetParameters()
                 .Select(p=>Expression.Parameter(p.ParameterType,p.Name))];
             return Expression.Call(inputParameter, method, methodParameters);

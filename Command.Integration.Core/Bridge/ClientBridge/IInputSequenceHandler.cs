@@ -18,12 +18,10 @@ using System.Reflection;
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IInputSequenceHandler
+        : IOperationHandler
     {
         void HandleInput(
-            IClientBridgeContext context,
-            string stateName,
-            string transitionName,
-            MethodInfo method, object?[] arguments);
-        bool IsLastInput(IClientBridgeContext context, int maximumSequenceLength);
+            IClientBridgeContext context, MethodInfo method, object?[] arguments);
+        bool DetermineIfLastState(IClientBridgeContext context);
     }
 }

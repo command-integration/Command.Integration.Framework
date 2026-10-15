@@ -30,7 +30,7 @@ namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
             Func<object, object> mappingFunction)
         {
             var settings = _context.GetStoredSettings<Type>();
-            settings.CreateSetting(_context, type, sourceTypeName, mappingFunction);
+            settings.Set(_context, type, sourceTypeName, mappingFunction);
         }
 
         public IMappingArgumentFactory GetMappingArgumentFactory()
@@ -63,7 +63,7 @@ namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
         public void AddMethod(Type type, string delegateName, MethodInfo method)
         {
             var settings = _context.GetStoredSettings<Type>();
-            settings.CreateSetting(_context,type, delegateName, method);
+            settings.Set(_context,type, delegateName, method);
         }
 
         public MethodInfo? GetMethod(Type type, string delegateName)
@@ -86,7 +86,7 @@ namespace Command.Integration.Core.Mapper.MappingFactory.Implementation
         public void AddDelegate(Type type, string delegateName, Delegate @delegate)
         {
             var settings = _context.GetStoredSettings<Type>();
-            settings.CreateSetting(_context, type, delegateName, @delegate);
+            settings.Set(_context, type, delegateName, @delegate);
         }
 
         public ISourceDelegateExtractor GetSourceDelegateExtractor()

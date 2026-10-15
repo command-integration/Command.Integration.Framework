@@ -21,6 +21,7 @@ using System.Reflection;
 namespace Command.Integration.Core.Data
 {
     public interface IDataTypeFactoryFinder
+        : IOperationHandler
     {
         bool FindDataTypeFactory(IDataStoreContext context, MethodInfo source, out MethodToDataFactoryMapping? dataFactoryMapping);
     }

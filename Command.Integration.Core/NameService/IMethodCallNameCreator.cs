@@ -18,6 +18,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.NameService
 {
     public interface IMethodCallNameCreator
+        : IOperationHandler
     {
         string CreateMethodCallName(INameStoreContext context, MethodCallExpression methodCall);
     }

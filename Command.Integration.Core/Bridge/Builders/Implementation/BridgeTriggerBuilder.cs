@@ -27,38 +27,5 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             context.AddGuard(methodCall, guard);
             return this;
         }
-        public IBridgeTriggerBuilder If(
-            MethodCallExpression methodCall, 
-            Func<object[], bool> guard)
-        {
-            context.AddGuardWP(methodCall, guard);
-            return this;
-        }
-        public IBridgeTriggerBuilder OnTransition(MethodCallExpression methodCall)
-        {
-            context.AddOnTransition(methodCall);
-            return this;
-        }
-        public IBridgeTriggerBuilder OnTransitionWP(MethodCallExpression methodCall)
-        {
-            context.AddOnTransitionWP(methodCall);
-            return this;
-        }
-        public IBridgeTriggerBuilder OnTransitionIf(
-            MethodCallExpression methodCall, 
-            Func<object[], bool> condition)
-        {
-            context.AddOnTransition(methodCall);
-            context.AddGuardWP(methodCall, condition);
-            return this;
-        }
-        public IBridgeTriggerBuilder OnTransitionWPIf(
-            MethodCallExpression methodCall, 
-            Func<object[], bool> condition)
-        {
-            context.AddOnTransition(methodCall);
-            context.AddGuardWP(methodCall, condition);
-            return this;
-        }
     }
 }

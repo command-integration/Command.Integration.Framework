@@ -22,73 +22,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
         : IBridgeStateBuilder<TInterface>
         where TInterface : class, IState
     {
-        public IBridgeStateBuilder<TInterface> OnActivate()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnActivate(context,typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnDeactivate()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnDeactivate(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnEntry()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnEntry(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnEntryWP()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnEntryWP(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnExit()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnExit(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnExitWP()
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnExitWP(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnEntryFrom(MethodCallExpression methodCall)
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnEntryFrom(context, typeof(TInterface), methodCall);
-            return this;
-        }
-
-        public IBridgeStateBuilder<TInterface> OnEntryFromWP(MethodCallExpression methodCall)
-        {
-            IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.OnEntryFromWP(context, typeof(TInterface), methodCall);
-            return this;
-        }
-
-        public IBridgeTriggerBuilder Permit(MethodCallExpression transition)
-        {
-            context.CreateTransition(transition);
-            return context.GetTriggerBuilder();
-        }
-
-        public IBridgeStateBuilder<TInterface> SubstateOf<TMaster>()
+        public IBridgeStateBuilder<TInterface> SubStateOf<TMaster>()
             where TMaster : class,IState
         {
             IBridgeBuilderStateHandler handler = context.GetBridgeBuilderStateHandler();
-            handler.SubstateOf(context, typeof(TInterface), typeof(TMaster));
+            handler.SubStateOf(context, typeof(TInterface), typeof(TMaster));
             return this;
         }
     }

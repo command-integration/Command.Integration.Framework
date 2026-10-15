@@ -14,14 +14,13 @@
 //
 
 using Command.Integration.Core.DTO;
-using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge
 {
     public interface ITerminationHandler
     {
         FSMOutput CreateTerminalState(
-            IServiceBridgeContext context, string terminalState);
+            IServiceBridgeContext context, string state);
         FSMOutput CreateInvalidSequenceTerminal(
             IServiceBridgeContext context,
             FSMInput input);

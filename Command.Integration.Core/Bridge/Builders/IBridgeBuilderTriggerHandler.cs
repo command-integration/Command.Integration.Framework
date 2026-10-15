@@ -18,10 +18,11 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeBuilderTriggerHandler
+        : IOperationHandler
     {
         // applies a guard on the current transition
         // the current transition is accessed from the context
         void If(IBridgeBuilderContext context, MethodCallExpression transition, 
-            Func<object[], bool> guard);
+            Func<bool> guard);
     }
 }

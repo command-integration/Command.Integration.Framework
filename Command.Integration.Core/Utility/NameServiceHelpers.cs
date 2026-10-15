@@ -62,7 +62,7 @@ namespace Command.Integration.Core.Utility
 
         public static string GetRecordName(MethodInfo method)
         {
-            // 1. build an absolute, completely unabiguous signature
+            // 1. encode method payload permutation equivalence signature
             //    string of the argument types
             var parameters = method.GetParameters();
             if (parameters.Length == 0)

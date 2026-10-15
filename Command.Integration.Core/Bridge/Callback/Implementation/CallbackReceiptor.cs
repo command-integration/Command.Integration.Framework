@@ -14,196 +14,139 @@
 //
 
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Extensions;
-using ErrorManagement;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Callback.Implementation
 {
-    internal class CallbackReceiptor :
-        ICallbackReceiptor
+    internal class CallbackReceptor :
+        ICallbackReceptor
     {
         public void Dispatch(
             ICallbackCoordinationContext context, 
             MethodCallExpression methodCall,
-            string eventId,
             object?[] payload)
         {
+            // get all subscriptions for the event specified with methodCall
+            var subscription = context.GetSubscription(methodCall)!;
 
-            var nameService = context.GetNameService();
-            IEnumerable<Delegate>? delegates = null;
-            var state = nameService.CreateName(ComputeState(eventId, methodCall));
-            var payloadSignature = nameService.CreateName(methodCall.Method);
-            var transition = $"{methodCall.Method.Name}:{payloadSignature}";
-            
-            // Note: if payload is empty and method underlying method call is not the
-            // source puts the eventType metadata as payload we determine what exactly
-            // the payload is by analyzing it and the methodCall
-
-            // the original payload
-            Type[] argumentList = [..methodCall.Method.GetParameters()
-                .Select(p=>p.ParameterType)];
-
-             //only payload of length one is ambigous
-             var regularPayload = payload.Length != 1
-                || payload.Length == 1 && payload[0] == null
-                || (argumentList.Length == 1 && !payload[0]!.GetType().IsValueType)
-                || (argumentList.Length == 1 && payload[0]!.GetType().IsValueType 
-                    && payload[0]!.GetType() != typeof(TransitionStage));
-            if (regularPayload)
+            // if subscription is null there is no subscription for the specified event
+            if (subscription is not null)
             {
-                //  this is a regular transition with payload event that should be
-                //  dispatched to any call back with a matching argument list
+                // payload is structured as routing payload object?[] and event data
+                // object?[] merged into single array [..routingPayload, ..eventPayload].
+                // methodCall represents the eventPayload so that:
+                //  payload.Length == eventMethod.Method.GetParameters().Length 
+                //      + routingPayload.Method.GetParameters().Length + 1
+                // where routingPayload constitutes the object to call the routingMethod
+                // on as well as its parameters
+                var eventPayloadSize = methodCall.Method.GetParameters().Length;
+                var routingPayloadSize = subscription.RoutingCall?
+                    .Method.GetParameters().Length + 1 ?? 0;  
+                if (payload.Length < eventPayloadSize + routingPayloadSize)
+                {
+                    throw new ArgumentException();
+                }
+                var routingObjectAndPayload = payload[..routingPayloadSize];
+                var routingObject = (routingPayloadSize > 0)
+                    ? payload[0] : null;
+                var routingPayload = (routingPayloadSize > 0)
+                    ? routingObjectAndPayload[1..] : routingObjectAndPayload;
+                var eventPayload = payload[routingPayloadSize..];
 
-                //  1.  identify the responsive delegate type frem method call
-                var delegateType = methodCall.ToActionDelegate(out _);
-                var delegateName = nameService.CreateName(delegateType);
+                // use the delegate cache to access the compiled routing function
+                Delegate? routingFunction = (subscription.RoutingCall is null)
+                    ? null : context.GetCachedDelegate(subscription.RoutingCall!, routingObject);
+                var eventRoutingData = (routingFunction is null)
+                    ? subscription.globalRoutingData
+                    : routingFunction!.DynamicInvoke(routingObject, routingPayload);
 
-                //  2.  use name service to pass the delegate name as parameter
-                //  Note: multiple callbacks with the same signature will be semoned 
-                delegates = context.GetCallbacks(
-                    eventId, $"{state}.{transition}",
-                    delegateName);
-            }
-            else
-            {
-                // this is the case when the server has raised an action event with payload
-                // carrying the eventType information
-                var delegateName = nameService.CreateName(typeof(Action));
-                delegates = context.GetCallbacks(eventId,$"{state}.{transition}",
-                    (TransitionStage)payload[0]!, delegateName);
+                // get all callbacks associated to the event being dispatched
+                var callbackActions = subscription.Callbacks
+                    .Where(cb=>cb.RoutingData == eventRoutingData)
+                    .Select(c => (
+                        target: c.CallbackObject, 
+                        methodCall: c.CallbackMethod, 
+                        routing: (c.RoutingData as Type)?.Name,
+                        callback: context.GetCachedDelegate(c.CallbackMethod, c.CallbackObject)!));
 
-                //remove the metadata from payload
-                payload = [];
-            }
-
-            var delegateMetadata = delegates.Select(d => $"Type: {d.GetType().GetFullName()}, Name: " +
-            $"{d.Method.Name}, Arguments: {string.Join(",", d.Method.GetParameters().Select(p => $"{p.ParameterType} {p.Name}"))}, " +
-            $"Payload: {string.Join(",", payload)}");
-            Console.WriteLine($"{nameof(CallbackReceiptor).ToUpper()} - EventId: {eventId}, State: {state}, Transition: {transition}" +
-                $"{Environment.NewLine}Delegates:{string.Join(Environment.NewLine, delegateMetadata)}");
-
-            // now invoke the identified delegates
-            foreach (var @delegate in delegates)
-            {
-                @delegate.DynamicInvoke(payload);
-            }
+                // now invoke the identified delegates
+                foreach (var action in callbackActions)
+                {
+                    ((Action<object, object?[]>)action.callback)(action.target!, eventPayload);
+                }
+            }            
         }
 
-        public void Subscribe<TTargetDelegate>(
+        //  explicitly state the event the action delegate responds to. An action
+        //  delegate can be hooked to any event. Delegates with payload need to have a
+        //  matching argument list with the event triggering them
+        //  subscription data: eventMethod will be used to categorize callbacks that
+        //  should respond to an event received from the publisher. In cases when
+        //  the same event (eventMethod) but with different context (like a state event
+        //  enter, exit, ... in finite state machine) routing data will be used to identify
+        //  the exact callback which should respond to an event.
+        //  The routing mechanism is driven by the routing method which would be executed
+        //  with the routing payload received as part of payload received from the publisher
+        //  The overall structure (callback coordination state) will be:
+        //  (eventMethodCall, routingMethodCall, List(routingData, callbackMethodCall))
+        //  Additionally state maintains compiled delegates cache for all method call
+        //  expressions where MethodInfo keys will be used as keys to the delegates
+        public void Subscribe<TRoutingData>(
             ICallbackCoordinationContext context,
-            string eventId,
-            MethodCallExpression methodCall,
-            Delegate callback)
-            where TTargetDelegate : Delegate
+            MethodCallExpression eventMethod,
+            MethodCallExpression callbackMethod,
+            object? callbackObject = null,
+            MethodCallExpression? routingMethod = null,
+            TRoutingData? routingData = default)
         {
-            //  1.  determine the type of the delegate. It could be either an Action
-            //      or Action<MethodCallExpression>, i.e, it suffices the check wheter
-            //      it is generic type or not
+            //  1.  validate that methodCall and eventType are compatible
+            //int nArgs = methodCall.Method.GetParameters().Length;
+            //bool compatible = (eventType == TransitionStage.Transition
+            //        && nArgs == 0)
+            //    || (eventType == TransitionStage.Exit
+            //        && methodCall.Object!.Type != methodCall.Method.ReturnType)
+            //    || (eventType == TransitionStage.Enter
+            //        && methodCall.Object!.Type != methodCall.Method.ReturnType);
 
-            Type expectedDelegate = methodCall.ToActionDelegate(out _);
-            Type callbackType = callback.GetType();
-            //  2.  make sure that source delegate matches the action delegate
-            //      forwarded to the dispatcher
-            ErrorManagementExtension.Create()
-                .When(() => typeof(TTargetDelegate) != expectedDelegate)
-                .Notify(ERRORS.SHOULD_BE_OF_TYPE, $"delegate {nameof(TTargetDelegate)}", 
-                    typeof(TTargetDelegate).GetFullName(),
-                    $"of the same argument list as {nameof(methodCall)}. " +
-                    $"Use the non-generic overload to override {nameof(methodCall)} " +
-                    "with Action delegate.")
-                .When(() => callbackType != expectedDelegate
-                    && callbackType != typeof(Action))
-                .Notify(ERRORS.SHOULD_BE_OF_TYPE, "Delegate",
-                    nameof(callback), expectedDelegate.GetFullName())
-                .Throw<ArgumentException>();
+            //ErrorManagementExtension.Create()
+            //    .When(() => !compatible)
+            //    .Notify(ERRORS.SHOULD_BE, $"{eventType} of {nameof(eventType)}",
+            //        $" compatible with the transition {methodCall.Object.Type.Name}(" +
+            //        $"{nArgs} args) => {methodCall.Method.ReturnType.Name}")
+            //    .Throw<ArgumentException>();
 
-            //  3.  store subscription 
-            var nameService = context.GetNameService();
-            var state = nameService.CreateName(ComputeState(eventId, methodCall));
-            var transition = $"{methodCall.Method.Name}:{nameService.CreateName(methodCall.Method)}";
-            var delegateName = nameService.CreateName(callback.GetType());
-            context.AddCallback(eventId, $"{state}.{transition}",
-                delegateName, callback);
+            //  2.  store callback            
+            //check if event has already been subscribed to
+            var subscription = context.GetSubscription(eventMethod);
+            if (subscription == null)
+            {
+                // if routing method is null, we shall use a dummy routing
+                // data to be used as a global context for this event
+                object? globalRoutingData = new object();
+                object? oRoutingData = (routingMethod is null)
+                    ? globalRoutingData : routingData;
+                subscription = new CallbackSubscription(
+                    eventMethod, routingMethod,
+                    (routingMethod is null) ? globalRoutingData : null,
+                    new([new(oRoutingData, callbackObject, callbackMethod)]));
+                context.AddSubscription(subscription);
+            } else
+            {
+                object? oRoutingData = (routingMethod is null)
+                    ? subscription.globalRoutingData : routingData;
+                subscription.Callbacks.Add(new(oRoutingData, callbackObject, callbackMethod));
 
-            //  DEBUGGING - check callback is properly added
-            var delegates = context.GetCallbacks(eventId, $"{state}.{transition}", delegateName)
-                .Where(d=>d.GetType()==callback.GetType());
-            Console.WriteLine($"{nameof(CallbackReceiptor.Subscribe).ToUpper()} EventId: {eventId}" +
-                $"{Environment.NewLine}State: {state}, Transition: {$"{methodCall.Method.Name}:{nameService.CreateName(methodCall.Method)}"}" +
-                $"{Environment.NewLine}{string.Join(Environment.NewLine, delegates.Select(d => d.GetType().GetFullName()))}");
-
-        }
-
-        //  explicitly state the event the action delegate responds to remove. The
-        //  ambiguity that stems out of our desire to monitor transition agnostic events
-        //  (enter,exit, activated, deactivated) and transitions with no payload
-        //  (the transiton signature matches with the delegate signature). Taking into
-        //  account the fact that the event source can only provide the transition
-        //  signature associated with the event, this ambiguity requires resolution
-        //  mechanism based on the intent of the client hooking the delegate 
-        public void Subscribe(ICallbackCoordinationContext context,
-            string eventId,
-            MethodCallExpression methodCall,
-            Action callback,
-            TransitionStage eventType)
-        {
-            //  1.  validate that methodCall and eventType are compatble
-            int nArgs = methodCall.Method.GetParameters().Length;
-            bool compatible = (eventType == TransitionStage.Transition
-                    && nArgs == 0)
-                || (eventType == TransitionStage.Exit
-                    && methodCall.Object!.Type != methodCall.Method.ReturnType)
-                || (eventType == TransitionStage.Enter
-                    && methodCall.Object!.Type != methodCall.Method.ReturnType);
-
-            ErrorManagementExtension.Create()
-                .When(() => !compatible)
-                .Notify(ERRORS.SHOULD_BE, $"{eventType} of {nameof(eventType)}",
-                    $" compatible with the transition {methodCall.Object.Type.Name}(" +
-                    $"{nArgs} args) => {methodCall.Method.ReturnType.Name}")
-                .Throw<ArgumentException>();
-
-            //  2.  store callback
-            var nameService = context.GetNameService();
-            var state = nameService.CreateName(ComputeState(eventId, methodCall));
-            var transition = $"{methodCall.Method.Name}:{nameService.CreateName(methodCall.Method)}";
-            var delegateName = nameService.CreateName(callback.GetType());
-            context.AddCallback(eventId, $"{state}.{transition}", eventType,
-                delegateName, callback);
-
-            //  DEBUGGING - check callback is properly added
-            var delegates = context.GetCallbacks(eventId, $"{state}.{transition}", delegateName)
-                .Where(d => d.GetType() == callback.GetType());
-            Console.WriteLine($"{nameof(CallbackReceiptor.Subscribe).ToUpper()} EventId: {eventId}" +
-                $"{Environment.NewLine}State: {state}, Transition: {$"{methodCall.Method.Name}:{nameService.CreateName(methodCall.Method)}"}" +
-                $"{Environment.NewLine}{string.Join(Environment.NewLine, delegates.Select(d => d.GetType().GetFullName()))}");
-
+                context.SetSubscription(subscription);
+            }
         }
 
         public void Unsubscribe(
-            ICallbackCoordinationContext context, 
-            string eventId,
-            MethodCallExpression methodCall,
-            Delegate callback)
+            ICallbackCoordinationContext context,
+            MethodCallExpression callbackMethod)
         {
-            var nameService = context.GetNameService();
-            var state = nameService.CreateName(ComputeState(eventId, methodCall));
-            var transition = $"{methodCall.Method.Name}:{nameService.CreateName(methodCall.Method)}";
-            context.RemoveCallbacks(eventId, $"{state}.{transition}",
-                nameService.CreateName(callback.GetType()), callback);
-        }
-
-        private Type ComputeState(string eventId, MethodCallExpression call)
-        {
-            var dotIndex = eventId.IndexOf('.');
-            var componentName = eventId[(dotIndex + 1)..];
-            if (componentName.StartsWith("Entry"))
-            {
-                return call.Method.ReturnType;
-            }
-            
-            return call.Object!.Type;
+            // when callback is unsubscribed it should be removed from all
+            // events it might have subscribed for
+            context.RemoveCallback(callbackMethod);
         }
     }
 }

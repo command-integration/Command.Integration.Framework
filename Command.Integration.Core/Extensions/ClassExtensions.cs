@@ -45,7 +45,7 @@ namespace Command.Integration.Core.Extensions
                     && methodConstant.Value is MethodInfo targetMethod)
                 {
                     ParameterExpression instanceParam = Expression.Parameter(
-                        typeof(TClass), "instance");
+                        typeof(TClass), ExtensionConstants.METHODCALL_EXPRESSION_PARAMETER_NAME);
                     ParameterExpression[] methodParams = [.. targetMethod.GetParameters()
                         .Select(p=>Expression.Parameter(p.ParameterType, p.Name))];
                     return Expression.Call(instanceParam, targetMethod, methodParams);

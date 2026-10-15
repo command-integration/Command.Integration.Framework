@@ -48,6 +48,7 @@ namespace Command.Integration.Core.Bridge
     // the client and produces valid expressions of the tools language.
     // this may also involve caching payload for deffered use.
     public interface IServiceBridge
+        : IModule
     {
         FSMOutput Process(IDataChannel<FSMInput> channel);
     } 

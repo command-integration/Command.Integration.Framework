@@ -22,7 +22,8 @@ namespace Command.Integration.Core.Proxy.Implementation
     internal class ProxyGenerationHandler
         : IProxyGenerationHandler
     {
-        public TInterface Generate<TInterface>(IPurposeProxyGeneratorContext context, TInterface target, InterceptionType purpose) where TInterface : class
+        public object Generate(IPurposeProxyGeneratorContext context, 
+            Type interfaceType, object target, InterceptionType purpose)
         {
             // Get interceptors dedicated to the requested purpose
             IInterceptor[] interceptors = context.GetPurposeInterceptors(purpose);
@@ -33,11 +34,11 @@ namespace Command.Integration.Core.Proxy.Implementation
             // Set up proxy options with specialized selector
             var options = new ProxyGenerationOptions
             {
-                Hook = new InterfaceMethodHook(typeof(TInterface)),
-                Selector = new PurposeInterceptorSelector(typeof(TInterface), interceptors)
+                Hook = new InterfaceMethodHook(interfaceType),
+                Selector = new PurposeInterceptorSelector(interfaceType, interceptors)
             };
 
-            return proxyGenerator.CreateInterfaceProxyWithTarget<TInterface>(
+            return proxyGenerator.CreateInterfaceProxyWithTarget(interfaceType,
                 target, options, interceptors);
         }
     }

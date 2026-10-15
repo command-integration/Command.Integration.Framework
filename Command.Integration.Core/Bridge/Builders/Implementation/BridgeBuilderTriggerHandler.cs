@@ -22,11 +22,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
     {
         public void If(IBridgeBuilderContext context, 
             MethodCallExpression transition,
-            Func<object[], bool> guard)
+            Func<bool> guard)
         {
             var nameService = context.GetNameService();
             var transitionKey = nameService.CreateName(transition);
-            context.AddGuardWP(transition,guard);
+            context.AddGuard(transition,guard);
         }
     }
 }

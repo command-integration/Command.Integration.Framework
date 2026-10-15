@@ -18,48 +18,27 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.DTO
 {
     public record WorkflowConfigurationData(
+        string ModuleName,
         Type StartState,
         Type[] NonTerminalStates,
         Type[] TerminalStates,
         MethodCallExpression[] Triggers,
         StateConfigurationData[] StateConfigurations,
         TriggerConfigurationData[] TriggerConfigurations,
-        bool OnTransitioned = false,
-        bool OnTransitionCompleted = false
-    ): ConfigurationSetting;
+        int MaximumSequenceLength,
+        Func<bool>? Guard = null
+    ) : ConfigurationSetting();
 
     // applicable to both terminal and non-terminal states
     public record StateConfigurationData(
         Type State,
-
-        // only relevant for non-terminal states. 
-        MethodCallExpression[] Triggers,
-
-        //triggered only when state is entered through specifc transition
-        MethodCallExpression[] OnEntryFrom,
-        MethodCallExpression[] OnEntryFromWP,
-
-        Type? SubstateOf = null,
-
-        // events emitted in response to operations (activate,deactivate)
-        // performed when this state is current
-        bool OnActivate = false,
-        bool OnDeactivate = false,
-        bool OnEntry = false,
-        bool OnExit = false,
-
-        // events with transition payload
-        bool OnEntryWP = false,
-        bool OnExitWP = false
+        Type? SubStateOf = null
     );
 
     // a generalization of MethodCallExpression and
     // its dynamic version Func<TInterface, Delegate, MethodCallExpression>
     public record TriggerConfigurationData(
         MethodCallExpression Trigger,
-        Func<bool>? Guard = null,
-        Func<object[],bool>? GuardWP = null,
-        bool OnTransition = false,
-        bool OnTransitionWP = false
+        Func<bool>? Guard = null
     );
 }

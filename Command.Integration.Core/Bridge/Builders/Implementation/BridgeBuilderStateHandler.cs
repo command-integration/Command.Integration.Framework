@@ -21,70 +21,9 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
     internal class BridgeBuilderStateHandler
         : IBridgeBuilderStateHandler
     {
-        public void OnActivate(IBridgeBuilderContext context, Type stateType)
+        public void SubStateOf(IBridgeBuilderContext context, Type stateType, Type masterType)
         {
-            context.AddSetting(stateType, 
-                nameof(StateConfigurationData.OnActivate), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnDeactivate(IBridgeBuilderContext context, Type stateType)
-        {
-            context.AddSetting(stateType, 
-                nameof(StateConfigurationData.OnDeactivate), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnEntry(IBridgeBuilderContext context, Type stateType)
-        {
-            context.AddSetting(stateType,
-                nameof(StateConfigurationData.OnEntry), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnEntryWP(IBridgeBuilderContext context, Type stateType)
-        {
-            context.AddSetting(stateType,
-                nameof(StateConfigurationData.OnEntryWP), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnExit(IBridgeBuilderContext context, Type stateType)
-        {
-            context.AddSetting(stateType, 
-                nameof(StateConfigurationData.OnExit), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnExitWP(IBridgeBuilderContext context, Type stateType)
-        {
-            context.AddSetting(stateType,
-                nameof(StateConfigurationData.OnExitWP), 
-                BridgeConstants.REQUIRED_EVENT);
-        }
-
-        public void OnEntryFrom(IBridgeBuilderContext context,
-            Type stateType, MethodCallExpression methodCall)
-        {
-            context.AddOnEntryFrom(stateType, methodCall);
-        }
-
-        public void OnEntryFromWP(IBridgeBuilderContext context,
-            Type stateType, MethodCallExpression methodCall)
-        {
-            context.AddOnEntryFromWP(stateType, methodCall);
-        }
-
-        public void Permit(
-            IBridgeBuilderContext context,
-            MethodCallExpression transition)
-        {
-            context.CreateTransition(transition);
-        }
-
-        public void SubstateOf(IBridgeBuilderContext context, Type stateType, Type masterType)
-        {
-            context.AddSetting(stateType, nameof(StateConfigurationData.SubstateOf), masterType);
+            context.SetMasterState(stateType, masterType);
         }
     }
 }

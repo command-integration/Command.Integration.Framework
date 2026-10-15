@@ -16,7 +16,6 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Core.Mapper.MappingFactory;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.NameService;
 using System.Linq.Expressions;
@@ -36,7 +35,6 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.
             Services.AddCoreDataContextServices();
             Services.AddCoreNameStoreServices();
             Services.AddCoreDataStoreServices();
-            Services.AddCoreMappingFactoryServices();
         }
     }
     public class MappingArgumentFactoryTests

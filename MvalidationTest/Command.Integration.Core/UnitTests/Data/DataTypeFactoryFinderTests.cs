@@ -15,6 +15,7 @@
 
 using Command.Integration.Core.Data;
 using Command.Integration.Core.Extensions;
+using Command.Integration.Environment.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 
@@ -45,6 +46,7 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Data
             Services.AddCoreDataContextServices();
             Services.AddCoreDataStoreServices();
             Services.AddCoreNameStoreServices();
+            Services.AddValidationEnvironment();
         }
     }
 

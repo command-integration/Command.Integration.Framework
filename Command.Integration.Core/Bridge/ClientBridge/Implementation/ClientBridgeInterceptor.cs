@@ -14,8 +14,6 @@
 //
 
 using Castle.DynamicProxy;
-using Command.Integration.Core.Bridge.ClientBridge;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 {

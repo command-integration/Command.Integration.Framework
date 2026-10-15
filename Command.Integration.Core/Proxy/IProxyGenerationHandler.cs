@@ -18,7 +18,10 @@ using Command.Integration.Core.DTO;
 namespace Command.Integration.Core.Proxy
 {
     public interface IProxyGenerationHandler
+        : IOperationHandler
     {
-        TInterface Generate<TInterface>(IPurposeProxyGeneratorContext context, TInterface target, InterceptionType purpose) where TInterface : class;
+        object Generate(
+            IPurposeProxyGeneratorContext context, Type interfaceType,
+                object target, InterceptionType purpose);
     }
 }

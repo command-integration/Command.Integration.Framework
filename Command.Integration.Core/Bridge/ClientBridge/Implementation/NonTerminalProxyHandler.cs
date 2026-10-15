@@ -14,7 +14,6 @@
 //
 
 using Castle.DynamicProxy;
-using Command.Integration.Core.Bridge.ClientBridge;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 {
@@ -24,7 +23,6 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
         public object Generate(IClientBridgeContext context, Type stateType, IInterceptor interceptor)
         {
             ProxyGenerator generator = context.GetProxyGenerator();
-            //ClientBridgeInterceptor interceptor = context.GetBridgeInterceptor();
 
             return generator.CreateInterfaceProxyWithoutTarget(stateType, interceptor);
         }

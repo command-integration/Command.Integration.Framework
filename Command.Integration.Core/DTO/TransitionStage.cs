@@ -17,9 +17,11 @@ namespace Command.Integration.Core.DTO
 {
     public enum TransitionStage
     {
-        Exit = 0,
-        Transition = 1,
-        Enter = 2,
-        Completed = 3
+        Exit = 1,
+        Transitioned=2,
+        Enter = 3,
+        EnterFrom=4,
+        TransitionCompleted=5
+
     }
 }

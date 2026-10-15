@@ -13,13 +13,8 @@
 // limitations under the License.
 //
 
-using ErrorManagement;
 using System.Linq.Expressions;
-using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using Command.Integration.Core.Utility;
-using Command.Integration.Core.NameService;
 
 namespace Command.Integration.Core.NameService.Implementation
 {
@@ -28,18 +23,17 @@ namespace Command.Integration.Core.NameService.Implementation
     {
         public string CreateMethodCallName(INameStoreContext context, MethodCallExpression methodCall)
         {
-            // we are not concerned with calls to static methods
-            ErrorManagementExtension.Create()
-                .When(() => methodCall.Object == null)
-                .Notify(ERRORS.NOT_SUPPORTED,
-                    $"{methodCall.Method.Name} which is a static method")
-                .Throw<ArgumentException>();
+            //// we are not concerned with calls to static methods
+            //ErrorManagementExtension.Create()
+            //    .When(() => methodCall.Object == null)
+            //    .Notify(ERRORS.NOT_SUPPORTED,
+            //        $"{methodCall.Method.Name} which is a static method")
+            //    .Throw<ArgumentException>();
 
             // distinguish on which instance the method is called (more specific
             // than method.DeclaringType)
             var instanceType = methodCall.Object!.Type;
             string[] instanceNameParts = [instanceType.AssemblyQualifiedName ?? instanceType.Name];
-
 
             // method signature distinguishing overloads
             var methodParameters = NameServiceHelpers.GetArgumentList(methodCall.Method);
@@ -53,11 +47,11 @@ namespace Command.Integration.Core.NameService.Implementation
             IEnumerable<string> methodFingerprint = [
                 ..instanceNameParts, ..methodParameters, ..genericArguments];
 
-            string methodFingureprintHash = NameServiceHelpers.GetFingerPrintHash(
+            string methodFingerprintHash = NameServiceHelpers.GetFingerPrintHash(
                 [..methodFingerprint.Order()]);
 
             //using 16 byte hash for the method signature
-            return $"{methodCall.Method.Name}_{methodFingureprintHash[..16]}";
+            return $"{methodCall.Method.Name}_{methodFingerprintHash[..16]}";
 
         }
     }

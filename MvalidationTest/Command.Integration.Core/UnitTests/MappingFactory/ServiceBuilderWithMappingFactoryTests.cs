@@ -30,7 +30,6 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.MappingFactory
         {
             Services.AddCoreNameStoreServices();
             Services.AddCoreDataStoreServices();
-            Services.AddCoreMappingFactoryServices();
             Services.AddCoreBridgeServices();
         }
 

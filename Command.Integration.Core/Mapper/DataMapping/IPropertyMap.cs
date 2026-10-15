@@ -18,6 +18,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Mapper.DataMapping
 {
     public interface IPropertyMap
+        : IModule
     {
         IPropertyMap Match<TTarget, TSource, TProperty>(
             Expression<Func<TTarget, TProperty>> targetSelector,

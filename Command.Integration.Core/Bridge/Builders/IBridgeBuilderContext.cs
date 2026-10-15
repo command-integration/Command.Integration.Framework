@@ -14,6 +14,7 @@
 //
 
 using Command.Integration.Core.Bridge.Builders;
+using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
 using System.Linq.Expressions;
 
@@ -21,19 +22,9 @@ namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeBuilderContext
     {
-        // We shall delegate the resolution of services used to this
-        // context class
         IBridgeTriggerBuilder GetTriggerBuilder();
 
-        TSetting? GetSetting<TKey, TParameter, TSetting>(TKey key, TParameter parameter)
-             where TKey : notnull;
-        IEnumerable<KeyValuePair<TParameter, TSetting>> GetAllSettings<TKey, TParameter, TSetting>(TKey key)
-            where TKey : notnull;
-      
-        void AddSetting<TKey, TParameter, TSetting>(
-            TKey key, TParameter parameter, TSetting setting)
-            where TKey : notnull;
-        void CreateStartState(Type startState);
+        void SetStartState(Type startState);
         
         void AddNonTerminal(Type nonTerminalType);
         
@@ -47,38 +38,27 @@ namespace Command.Integration.Core.Bridge.Builder
         MethodCallExpression[] GetAllTriggers();
         
         MethodCallExpression[] GetStateTransitions(Type stateType);
-        
-        void CreateOnTransitioned(string name);
-        
-        void CreateOnTransitionCompleted(string name);
-        
-        IBridgeStateBuilder<TInterface> GetNonTerminalStateBuilder<TInterface>()
+
+        void CreateGlobalGuard(Func<bool> condition);
+       
+        IBridgeStateBuilder<TInterface> GetStateBuilder<TInterface>()
         where TInterface : class, IState;
 
-        IBridgeTerminalStateBuilder<TData> GetTerminalStateBuilder<TData>();
-        
-        IBridgeTerminalStateBuilder GetTerminalStateBuilder();
         INameService GetNameService();
+
         void AddGuard(MethodCallExpression transition, Func<bool> condition);
-
-        void AddGuardWP(MethodCallExpression transition, Func<object[], bool> condition);
-
-        Func<bool>? GetGuard(MethodCallExpression transition);
         
-        Func<object[], bool>? GetGuardWP(MethodCallExpression transition);
+        Func<bool>? GetGuard(MethodCallExpression transition);
         
         IBridgeBuilderStateHandler GetBridgeBuilderStateHandler();
         IBridgeBuilderHandler GetBridgeBuilderHandler();
         void SetMaximumSequenceLength(int maximumSequenceLength);
         IFSMDiscoverer<TState> GetFSMDiscoverer<TState>()
             where TState : class, IState;
-        void CreateTransition(MethodCallExpression transition);
-        void AddOnTransition(MethodCallExpression methodCall);
-        void AddOnTransitionWP(MethodCallExpression methodCall);
-        bool HasCallback(MethodCallExpression t, string name);
-        bool HasCallback(string name);
-        bool HasCallback(Type stateType, string name);
-        void AddOnEntryFrom(Type stateType, MethodCallExpression methodCall);
-        void AddOnEntryFromWP(Type stateType, MethodCallExpression methodCall);
+        void CreateTransition(MethodCallExpression transition, Func<bool>? guard = null);
+        void CreateModule(string moduleName);
+        void SetMasterState(Type stateType, Type masterType);
+        WorkflowConfigurationData GetWorkflowConfigurationData();
+        bool ContainsState(Type stateType);
     }
 }

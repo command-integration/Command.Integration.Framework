@@ -8,33 +8,42 @@
 
   <ItemGroup>
     <Compile Remove="Bridge\Transformers\**" />
+    <Compile Remove="Command\**" />
     <Compile Remove="Configuration\**" />
+    <Compile Remove="Mapper\**" />
     <Compile Remove="Wrap\**" />
     <EmbeddedResource Remove="Bridge\Transformers\**" />
+    <EmbeddedResource Remove="Command\**" />
     <EmbeddedResource Remove="Configuration\**" />
+    <EmbeddedResource Remove="Mapper\**" />
     <EmbeddedResource Remove="Wrap\**" />
     <None Remove="Bridge\Transformers\**" />
+    <None Remove="Command\**" />
     <None Remove="Configuration\**" />
+    <None Remove="Mapper\**" />
     <None Remove="Wrap\**" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Bridge\IEventSinkSource.cs" />
+    <Compile Remove="Data\ICommandSignal.cs" />
+    <Compile Remove="Data\IDataConsumer.cs" />
+    <Compile Remove="Data\IDataObserver.cs" />
+    <Compile Remove="Data\IDataSource.cs" />
+    <Compile Remove="Data\Implementation\CommandSignal.cs" />
+    <Compile Remove="Data\Implementation\DataConsumer.cs" />
+    <Compile Remove="Data\Implementation\DataSource.cs" />
     <Compile Remove="Extensions\MethodParametersRecord.cs" />
     <Compile Remove="Interceptor\Implementation\SimpleInterceptorConfigurator.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <None Remove="Bridge\gytjkkid.oqz~" />
-    <None Remove="Mapper\MappingFactory\IDelegateExecutor.cs~RF8a20b7.TMP" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Castle.Core" Version="5.2.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.2" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\ErrorManagement\ErrorManagement.csproj" />
   </ItemGroup>
 
 </Project>

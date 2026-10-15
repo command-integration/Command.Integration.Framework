@@ -23,6 +23,7 @@ using System.Threading.Tasks;
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IStartInputSequenceHandler
+        : IOperationHandler
     {
         TStart Start<TStart>(IClientBridgeContext context, IInterceptor interceptor)
         where TStart: class, IState;
