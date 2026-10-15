@@ -12,5 +12,5 @@ the Command.Integration.Core assembly.
 
 # PROJECTS  INCLUDED
 The Command.Integration.Framework solution consists of two projects 
-- Command.Integration.Core
+- [Command.Integration.Core](Command.Integration.Core/TechnicalOverview.md)
 - Command.Integration.Workflow
