@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using System.Diagnostics.Contracts;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -20,9 +21,19 @@ namespace Command.Integration.Core.Extensions
 {
     public static class MethodExtensions
     {
-        public static MethodCallExpression ToCallExpression(this MethodInfo method, Type declaring)
+        public static MethodCallExpression ToCallExpression(
+            this MethodInfo method, Type declaring)
         {
-            var inputParameter = Expression.Parameter(declaring, ExtensionConstants.METHODCALL_EXPRESSION_PARAMETER_NAME);
+            var inputParameter = Expression.Parameter(declaring, ExtensionConstants
+                .METHODCALL_EXPRESSION_PARAMETER_NAME);
+            if (method.GetParameters().Any(p => 
+                p.ParameterType.IsGenericMethodParameter
+                || p.ParameterType.IsGenericTypeDefinition
+                || typeof(Expression).IsAssignableFrom(p.ParameterType)))
+            {
+                throw new ArgumentException($"Methods with open generic method or " +
+                    $"type parameters or Expression type are not supported!");
+            }
             ParameterExpression[] methodParameters = [..method.GetParameters()
                 .Select(p=>Expression.Parameter(p.ParameterType,p.Name))];
             return Expression.Call(inputParameter, method, methodParameters);

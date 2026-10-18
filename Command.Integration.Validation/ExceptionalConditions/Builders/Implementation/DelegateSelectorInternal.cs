@@ -13,10 +13,11 @@
 // limitations under the License.
 //
 
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class DelegateSelectorInternal(IExceptionalConditionBuilderContext context) :
         IDelegateSelectorInternal

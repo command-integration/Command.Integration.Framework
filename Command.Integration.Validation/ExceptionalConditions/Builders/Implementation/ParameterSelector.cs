@@ -13,9 +13,10 @@
 // limitations under the License.
 //
 
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Linq.Expressions;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ParameterSelector(IExceptionalConditionBuilderContext context)
         : IParameterSelector

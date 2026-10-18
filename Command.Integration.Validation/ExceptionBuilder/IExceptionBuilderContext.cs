@@ -15,11 +15,11 @@
 
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using ErrorManagement.DTO;
-using ErrorManagement.ExceptionalConditions.Builders;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ErrorManagement.ExceptionBuilder
+namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IExceptionBuilderContext
     {

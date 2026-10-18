@@ -16,7 +16,7 @@
 using Command.Integration.Core.Bridge;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     public class BuildExceptionTerminal(IExceptionBuilderContext context)
         : IServiceBridgeTerminal

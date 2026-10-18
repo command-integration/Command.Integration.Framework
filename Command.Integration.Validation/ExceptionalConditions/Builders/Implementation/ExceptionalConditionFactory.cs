@@ -15,10 +15,10 @@
 
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.Exceptions;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ExceptionalConditionFactory<TException>(
         IServiceProvider serviceProvider)

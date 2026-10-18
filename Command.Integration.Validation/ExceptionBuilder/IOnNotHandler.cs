@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-namespace ErrorManagement.ExceptionBuilder
+namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IOnNotHandler
     {

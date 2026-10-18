@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Bridge.ClientBridge;
@@ -20,7 +21,7 @@ using Command.Integration.Core.Builder;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Proxy;
-using ErrorManagement.ExceptionBuilder;
+using Command.Integration.Validation.ExceptionBuilder;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -32,29 +33,6 @@ namespace Command.Integration.Environment.Validation.Implementation
         INameService nameService)
         : IValidationEnvironmentContext
     {
-        private INameService NameService => nameService;
-        public void AddValidationTarget<TService>()
-            where TService : class
-        {
-            var serviceType = typeof(TService);
-            var serviceName = NameService.CreateName(serviceType);
-            var existingService = context.GetAll<string, Type>(
-                t => NameService.CreateName(t).Equals(serviceName));
-            if (!existingService.Any())
-            {
-                if (context.HasStorage<Type>())
-                {
-                    context.Add(serviceType);
-                }
-                else
-                {
-                    context.Store(
-                        t => NameService.CreateName(t),
-                        serviceType);
-                }
-            }
-        }
-
         public IBridgeBuilder GetBridgeBuilder()
         {
             return provider.GetRequiredService<IBridgeBuilder>();
@@ -72,16 +50,6 @@ namespace Command.Integration.Environment.Validation.Implementation
                 return context.Read<Type, IClientBridge>(typeof(IClientBridge))!;
             }
             return null;
-        }
-
-        public IValidationFilterHandler GetCreateValidationFilterHandler()
-        {
-            return provider.GetRequiredService<IValidationFilterHandler>();
-        }
-
-        public IPurposeProxyGenerator GetPurposeProxyGenerator()
-        {
-            return provider.GetRequiredService<IPurposeProxyGenerator>();
         }
 
         public IBuilder GetServiceBuilder()
@@ -116,44 +84,9 @@ namespace Command.Integration.Environment.Validation.Implementation
             }
         }
 
-        public Type? GetValidationTargetType(Type serviceType)
+        public IEnumerable<IModuleValidationRule> GetModuleValidationRules()
         {
-            var existingTypes = context.GetAll<string,Type>(
-                t=>NameService.CreateName(t).Equals(
-                    NameService.CreateName(serviceType)));
-            if (existingTypes.Any())
-            {
-                return existingTypes.First();
-            }
-            return null;
-        }
-
-        public IValidationEnvironmentHandler GetValidationEnvironmentHandler()
-        {
-            return provider.GetRequiredService<IValidationEnvironmentHandler>();
-        }
-
-        public object GetValidationTarget(Type serviceType)
-        {
-            return provider.GetRequiredService(serviceType);
-        }
-
-        public void SetTargetMethod(MethodInfo method)
-        {
-            if (context.HasStorage<MethodInfo>())
-            {
-                context.Write<MethodInfo, MethodInfo>(method);
-            } else
-            {
-                context.Store(m => m, method);
-            }
-        }
-
-        public MethodInfo GetTargetMethod()
-        {
-            if(!context.HasStorage<MethodInfo>())
-                throw new InvalidOperationException("No target method has been registered.");
-            return context.Current<MethodInfo>()!;
+            return provider.GetRequiredService<IEnumerable<IModuleValidationRule>>();
         }
     }
 }

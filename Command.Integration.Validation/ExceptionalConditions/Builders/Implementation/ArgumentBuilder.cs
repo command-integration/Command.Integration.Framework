@@ -13,10 +13,9 @@
 // limitations under the License.
 //
 
-using ErrorManagement.ExceptionBuilder;
 using System.Linq.Expressions;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ArgumentBuilder(IExceptionalConditionBuilderContext context)
         : IArgumentBuilder

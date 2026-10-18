@@ -23,5 +23,6 @@ namespace Command.Integration.Core.NameService
     {
         ITypeNameCreator GetTypeNameCreator();
         IMethodCallNameCreator GetMethodCallNameCreator();
+        IMethodNameCreator GetMethodNameCreator();
     }
 }

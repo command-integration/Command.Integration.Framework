@@ -8,8 +8,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Command.Integration.Core\Command.Integration.Core.csproj" />
+    <ProjectReference Include="..\Command.Integration.Validation\Command.Integration.Validation.csproj" />
     <ProjectReference Include="..\Command.Integration.Workflow\Command.Integration.Workflow.csproj" />
-    <ProjectReference Include="..\ErrorManagement\Command.Integration.Validation.csproj" />
   </ItemGroup>
 
 </Project>

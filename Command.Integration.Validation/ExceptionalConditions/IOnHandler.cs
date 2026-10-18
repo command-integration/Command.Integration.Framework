@@ -13,11 +13,11 @@
 // limitations under the License.
 //
 
-using ErrorManagement.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionalConditions
+namespace Command.Integration.Validation.ExceptionalConditions
 {
     public interface IOnHandler
     {

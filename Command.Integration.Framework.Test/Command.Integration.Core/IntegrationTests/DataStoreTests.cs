@@ -188,9 +188,9 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
             var nameService = Provider.GetRequiredService<INameService>();
             var dataStore = Provider.GetRequiredService<IDataStoreService>();
 
-            var methodName1 = nameService.CreateName(method1);
-            var methodName2 = nameService.CreateName(method2);
-            var methodName3 = nameService.CreateName(method3);
+            var methodName1 = nameService.CreateArgumentPermutationClassName(method1);
+            var methodName2 = nameService.CreateArgumentPermutationClassName(method2);
+            var methodName3 = nameService.CreateArgumentPermutationClassName(method3);
 
             var mapping1 = dataStore.ConfigureMethodCall(method1)!;
             var mapping2 = dataStore.ConfigureMethodCall(method2)!;

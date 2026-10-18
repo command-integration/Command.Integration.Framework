@@ -17,7 +17,7 @@ using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace ErrorManagement
+namespace Command.Integration.Validation
 {
     public static class DelegateParameterSelector
     {

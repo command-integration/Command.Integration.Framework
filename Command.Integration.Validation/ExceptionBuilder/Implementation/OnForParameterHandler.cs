@@ -13,9 +13,9 @@
 // limitations under the License.
 //
 
-using ErrorManagement.DTO;
+using Command.Integration.Core;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnForParameterHandler
         : IOnForParameterHandler
@@ -25,7 +25,8 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             var state = context.GetExceptionBuilderState();
             var parameter = DelegateParameterSelector.SelectParameter(
                 () => state.Target, parameterName)!;
-            state.ExceptionalConditions.Add(new() { Parameter=parameter });
+            state.Parameter = parameter;
+            context.SetExceptionBuilderState(state);
         }
     }
 }

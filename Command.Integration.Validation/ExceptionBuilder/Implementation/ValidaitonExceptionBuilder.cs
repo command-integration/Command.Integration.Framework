@@ -13,9 +13,10 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class ValidationExceptionBuilder(IExceptionBuilderContext context)
         : IValidationRuleBuilder
@@ -81,14 +82,14 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
 
         public void OnWithArgument(Type argumentType, object? argument)
         {
-            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler(); 
+            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler();
             handler.Argument(context,argumentType, argument);
         }
 
         public void OnWithArgument(Func<object?[],bool> predicate, 
             string[] parameterNames)
         {
-            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler(); 
+            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler();
             handler.Argument(context, predicate, parameterNames);
         }
 

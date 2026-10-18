@@ -16,7 +16,7 @@
 using Command.Integration.Core.DTO;
 using System.Reflection;
 
-namespace ErrorManagement.DTO
+namespace Command.Integration.Validation.DTO
 {
     public record ExceptionalConditionBuilderSetting(
         MethodInfo Target,

@@ -101,6 +101,7 @@ namespace Command.Integration.Core.Extensions
             services.AddSingleton<INameStoreContext, NameStoreContext>();
             services.AddTransient<ITypeNameCreator, TypeFingerprintCreator>();
             services.AddTransient<IMethodCallNameCreator, CallFingerPrintCreator>();
+            services.AddTransient<IMethodNameCreator, MethodFingerprintCreator>();
             return services;
         }
 

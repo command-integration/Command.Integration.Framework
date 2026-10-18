@@ -14,11 +14,10 @@
 //
 
 using Command.Integration.Core.DTO;
-using ErrorManagement.ExceptionalConditions.Implementation;
-using System.Linq.Expressions;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
 using System.Reflection;
 
-namespace ErrorManagement.DTO
+namespace Command.Integration.Validation.DTO
 {
     public record ExceptionalConditionArgument(
         string Identifier,

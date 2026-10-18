@@ -14,21 +14,23 @@
 //
 
 using Command.Integration.Core;
-namespace Command.Integration.Environment.Validation.Implementation
-{
-    internal class EnvironmentContext(
-        IValidationEnvironmentContext context)
-        : IEnvironmentContext
-    {
-        public TModule GetModule<TModule>() where TModule : class
-        {
-            return (TModule)GetModule(typeof(TModule));
-        }
+using Command.Integration.Core.DTO;
 
-        public object GetModule(Type moduleType)
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    internal class EnvironmentHandler
+        : IEnvironmentHandler
+    {
+        public object GetValidationProxy(IEnvironmentConfigurationContext context, Type serviceType)
         {
-            var handler = context.GetValidationEnvironmentHandler();
-            return handler.GetValidationProxy(context, moduleType);
+            var target = context.GetValidationTarget(serviceType);
+            if (!context.HasValidationConfiguration(serviceType))
+            {
+                return target;
+            }
+            var proxyGenerator = context.GetPurposeProxyGenerator();
+            return proxyGenerator.Generate(serviceType, target, InterceptionType.RequestValidation);
+
         }
     }
 }

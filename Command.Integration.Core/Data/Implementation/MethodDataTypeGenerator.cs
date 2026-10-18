@@ -54,7 +54,7 @@ namespace Command.Integration.Core.Data.Implementation
         {
             Type? dataType = null;
             INameService nameService = context.GetNameService();
-            var dataTypeName = nameService.CreateName(method);
+            var dataTypeName = nameService.CreateArgumentPermutationClassName(method);
 
             // make sure that this doesn't attempt to generate a duplicate
             // data type, nor does it generate a redundant type because, the

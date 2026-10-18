@@ -13,11 +13,23 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 
-namespace Command.Integration.Environment.Validation
+namespace Command.Integration.Environment.Configuration.Implementation
 {
-    public interface IValidationEnvironment
+    internal class EnvironmentContext(
+        IEnvironmentConfigurationContext context)
+        : IEnvironmentContext
     {
-        object GetValidationProxy(Type serviceType);
+        public TModule GetModule<TModule>() where TModule : class
+        {
+            return (TModule)GetModule(typeof(TModule));
+        }
+
+        public object GetModule(Type moduleType)
+        {
+            var handler = context.GetValidationEnvironmentHandler();
+            return handler.GetValidationProxy(context, moduleType);
+        }
     }
 }

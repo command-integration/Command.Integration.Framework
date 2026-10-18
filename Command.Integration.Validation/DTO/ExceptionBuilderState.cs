@@ -16,16 +16,15 @@
 using Command.Integration.Core.Exceptions;
 using System.Reflection;
 
-namespace ErrorManagement.DTO
+namespace Command.Integration.Validation.DTO
 {
-    public class ExceptionalConditionNode
-    {
-        public ParameterInfo Parameter { get; set; }
-        public bool HasOr {  get; set; } = false;
-        public bool HasNot { get; set; } = false;
-        public Type ExceptionType { get; set; } = typeof(ArgumentException);
-        public string? ConditionId {  get; set; }
-    }
+    public record ExceptionalConditionNode
+    (
+        Type ExceptionType,
+        bool HasNot,
+        bool HasOr,
+        string ConditionId
+    );
 
     public class ExceptionBuilderState
     {
@@ -34,9 +33,13 @@ namespace ErrorManagement.DTO
             Target = target;
         }
         public MethodInfo Target { get; private set; }
+        public ParameterInfo? Parameter { get; set; }
+        public Type ExceptionType { get; set; } = typeof(ArgumentException);
+        public string? ConditionId { get; set; }
+        public Type? OpenExceptionalConditionType { get; set; }
         public bool NotFlag { get; set; } = false;
         public BooleanOperatorType  Operator { get; set; } = BooleanOperatorType.None;
-        public List<ExceptionalConditionNode> ExceptionalConditions { get; } = [];
         public List<ExceptionalConditionArgument> Arguments { get; set; } = [];
+        public List<ExceptionalConditionNode> ExceptionalConditions { get; } = [];
     }
 }

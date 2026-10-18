@@ -15,7 +15,7 @@
 
 using System.Linq.Expressions;
 
-namespace ErrorManagement.ExceptionBuilder
+namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IOnWithArgumentHandler
     {

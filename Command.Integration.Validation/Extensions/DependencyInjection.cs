@@ -14,15 +14,15 @@
 //
 
 using Command.Integration.Core.Exceptions;
-using ErrorManagement.ExceptionalConditions;
-using ErrorManagement.ExceptionalConditions.Builders;
-using ErrorManagement.ExceptionalConditions.Builders.Implementation;
-using ErrorManagement.ExceptionBuilder;
-using ErrorManagement.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.ExceptionalConditions;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionalConditions.Builders.Implementation;
+using Command.Integration.Validation.ExceptionBuilder;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
-namespace ErrorManagement.Extensions
+namespace Command.Integration.Validation.Extensions
 {
     public static class DependencyInjection
     {

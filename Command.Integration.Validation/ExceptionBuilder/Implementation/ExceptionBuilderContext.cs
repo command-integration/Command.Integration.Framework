@@ -16,11 +16,11 @@
 using Command.Integration.Core;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.NameService;
-using ErrorManagement.DTO;
-using ErrorManagement.ExceptionalConditions.Builders;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class ExceptionBuilderContext(
         IServiceProvider serviceProvider,
@@ -46,7 +46,6 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
                     typeof(ExceptionBuilderState))
             ?? throw new InvalidOperationException(
                 $"No {nameof(ExceptionBuilderState)} is found!.");
-
             return state;
         }
 

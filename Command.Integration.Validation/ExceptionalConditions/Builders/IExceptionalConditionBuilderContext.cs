@@ -15,9 +15,10 @@
 
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions;
 
-namespace ErrorManagement.ExceptionalConditions.Builders
+namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IExceptionalConditionBuilderContext
     {

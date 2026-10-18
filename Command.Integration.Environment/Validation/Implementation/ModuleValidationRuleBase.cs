@@ -13,9 +13,16 @@
 // limitations under the License.
 //
 
-using System.Diagnostics.CodeAnalysis;
-using System.Linq.Expressions;
+using Command.Integration.Core;
+using Command.Integration.Environment.Configuration;
 
-namespace ErrorManagement.Extensions
+namespace Command.Integration.Environment.Validation.Implementation
 {
+    public abstract class ModuleValidationRuleBase<TModule>
+        : IModuleValidationRule<TModule>
+        where TModule : class, IModule
+    {
+        public abstract IEnumerable<ValidationConfigurationData> Create(IValidationEnvironmentContext context);
+        public Type TargetType => typeof(TModule);
+    }
 }

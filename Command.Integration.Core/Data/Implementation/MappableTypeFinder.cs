@@ -32,7 +32,7 @@ namespace Command.Integration.Core.Data.Implementation
             //    .Throw<ArgumentException>();
 
             var nameService = context.GetNameService();
-            var dataTypeName = nameService.CreateName(source);
+            var dataTypeName = nameService.CreateArgumentPermutationClassName(source);
 
             var methodParams = source.GetParameters()
                 .Select((p, idx) => new { p.ParameterType, p.Name, OriginalIndex = idx })

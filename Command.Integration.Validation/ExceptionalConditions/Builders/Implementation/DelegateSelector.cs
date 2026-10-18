@@ -15,7 +15,9 @@
 
 using System.Linq.Expressions;
 using Command.Integration.Core.Extensions;
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+using Command.Integration.Validation.ExceptionalConditions;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class DelegateSelector(IExceptionalConditionBuilderContext context)
         : IDelegateSelector

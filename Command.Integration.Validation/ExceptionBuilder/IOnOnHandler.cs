@@ -13,10 +13,9 @@
 // limitations under the License.
 //
 
-using ErrorManagement.ExceptionalConditions.Builders;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder
+namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IOnOnHandler
     {

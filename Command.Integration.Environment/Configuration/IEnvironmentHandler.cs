@@ -13,11 +13,12 @@
 // limitations under the License.
 //
 
-namespace Command.Integration.Environment.Validation
+using Command.Integration.Environment.Validation;
+
+namespace Command.Integration.Environment.Configuration
 {
-    public interface IValidationFilterHandler
+    public interface IEnvironmentHandler
     {
-        void CreateValidationRuleFilter<TService>(IValidationEnvironmentContext context)
-        where TService : class;
+        object GetValidationProxy(IEnvironmentConfigurationContext context, Type serviceType);
     }
 }

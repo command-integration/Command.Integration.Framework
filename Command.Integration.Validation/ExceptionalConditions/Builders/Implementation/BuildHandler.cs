@@ -14,9 +14,10 @@
 //
 
 using Command.Integration.Core.Utility;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class BuildHandler
         : IBuildHandler
@@ -46,10 +47,9 @@ namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
                 1 => state.Arguments[0] with { OpenImplementationType = openImplementationType},
                 _ => throw new NotImplementedException()
             };
-
             context.SetBuilderState(state);
             string settingFigurePrint = NameServiceHelpers.GetFingerPrintHash(settingSignature)[..16];
-            string conditionId = $"{state.Method.Name}_{state.Parameter!.Name}_{settingFigurePrint}";
+            string conditionId = $"{state.Method.Name}_{state.Parameter?.Name}_{settingFigurePrint}";
 
             // add to state for benefit of a configurator
             context.AddExceptionalCondition(conditionId, setting);

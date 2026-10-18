@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core;
-using Command.Integration.Core.DTO;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.Configuration.Implementation;
 using Command.Integration.Environment.Validation;
@@ -29,54 +28,35 @@ namespace Command.Integration.Environment.Extensions
         public static IServiceCollection AddValidationEnvironment(
             this IServiceCollection services)
         {
-            services.AddTransient(typeof(IValidationFactory<>), typeof(ValidationFactory<>));
+            services.AddTransient<IValidationConfiguration, Validation.Implementation.ValidationConfiguration>();
             services.AddSingleton<IValidationEnvironmentContext, ValidationEnvironmentContext>();
             services.AddSingleton<IEnvironmentContext, EnvironmentContext>();
-            services.AddTransient<IValidationFilterHandler, ValidationFilterHandler>();
             services.AddTransient<IValidationRuleHandler, ValidationRuleHandler>();
             services.AddTransient<IValidationWorkflowHandler, ValidationWorkflowHandler>();
-            services.AddTransient<IValidationEnvironment, ValidationEnvironment>();
-            services.AddTransient<IValidationEnvironmentHandler, ValidationEnvironmentHandler>();
+            services.AddTransient<IEnvironmentHandler, EnvironmentHandler>();
             services.AddSingleton<IEnvironmentConfiguration, EnvironmentConfiguration>();
             services.AddSingleton<IEnvironmentConfigurationContext, EnvironmentConfigurationContext>();
             services.AddTransient<IConfigureValidationHandler, ConfigureValidationHandler>();
+            services.AddTransient<IEnumerable<IModuleValidationRule>>(
+                _ => FindValidationRules());
             return services;
         }
 
-        public static IServiceCollection DeployApplication(
-            this IServiceCollection services,
-            IEnumerable<Assembly> applicationAssemblies,
-            InterceptionType serviceToDeploy)
+        public static IEnumerable<IModuleValidationRule> FindValidationRules()
         {
-            // get services marked with IModule from all application assemblies 
-            IEnumerable<Type> modules = GetModules(applicationAssemblies);
+            // get services marked with IModule from all application assemblies
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
 
-            // define a keyed injection with InterceptionType as key. This will
-            // allow for an IEnvironmentContext service to resolve appropriate 
-            // proxy with interceptions to deploy the desired application
-            // infrastructure
-            // Note currently modules are accompanied with validation service
-            
-            foreach (var module in modules)
-            {
-                services.AddKeyedTransient(module, serviceToDeploy, (sp,key) =>
-                {
-                    Func<object> apply = serviceToDeploy switch
-                    {
-                        InterceptionType.RequestValidation => () =>
-                        {
-                            var serviceImplementation = sp.GetRequiredService(module);
-                            var validationEnvironment = sp.GetRequiredService<IValidationEnvironment>();
-                            return validationEnvironment.GetValidationProxy(module);
-                        },
+            // get implementations of IModuleValidationRule
+            var moduleValidationRules = assemblies.SelectMany(a => a.GetTypes()
+                .Where(t => !t.IsInterface && !t.IsAbstract && 
+                    typeof(IModuleValidationRule).IsAssignableFrom(t))
+                .Select(t=>(IModuleValidationRule)Activator.CreateInstance(t)!));
 
-                        _ => throw new NotImplementedException()
-                    };
-                    return apply();
-                });
-            }
+            var moduleValidationRuleNames = moduleValidationRules
+                .Select(r => r.GetType().Name).Order();
 
-            return services;
+            return moduleValidationRules;
         }
 
         private static IEnumerable<Type> GetModules(

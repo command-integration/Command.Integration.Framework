@@ -15,7 +15,7 @@
 
 using System.Linq.Expressions;
 
-namespace ErrorManagement.ExceptionalConditions.Builders
+namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IDelegateSelector
     {

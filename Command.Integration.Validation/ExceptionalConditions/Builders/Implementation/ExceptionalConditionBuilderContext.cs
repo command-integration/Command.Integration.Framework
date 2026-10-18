@@ -16,11 +16,13 @@
 using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Microsoft.Extensions.DependencyInjection;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ExceptionalConditionBuilderContext(IServiceProvider provider, IContext context)
         : IExceptionalConditionBuilderContext

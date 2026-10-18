@@ -13,22 +13,58 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
+using Command.Integration.Core.Context;
+using Command.Integration.Core.Proxy;
+using Command.Integration.Environment.Validation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Environment.Configuration.Implementation
 {
     internal class EnvironmentConfigurationContext(
-        IServiceProvider provider)
+        IServiceProvider provider,
+        IContext context)
         : IEnvironmentConfigurationContext
     {
-        public IServiceProvider GetServiceProvider()
+        public IPurposeProxyGenerator GetPurposeProxyGenerator()
         {
-            return provider;
+            return provider.GetRequiredService<IPurposeProxyGenerator>();
+        }
+
+        public IValidationConfiguration GetValidationConfiguration()
+        {
+            return provider.GetRequiredService<IValidationConfiguration>();
         }
 
         public IConfigureValidationHandler GetValidationConfigurationHandler()
         {
             return provider.GetRequiredService<IConfigureValidationHandler>();
+        }
+
+        public IEnvironmentHandler GetValidationEnvironmentHandler()
+        {
+            return provider.GetRequiredService<IEnvironmentHandler>();
+        }
+
+        public object GetValidationTarget(Type serviceType)
+        {
+            return provider.GetRequiredService(serviceType);
+        }
+
+        public bool HasValidationConfiguration(Type moduleType)
+        {
+            return context.HasStorage<IEnumerable<Type>>()
+                && context.Current<IEnumerable<Type>>()!
+                    .Contains(moduleType);
+        }
+
+        public void StoreConfiguredServices(IEnumerable<Type> configuredServices)
+        {
+            if (context.HasStorage<IEnumerable<Type>>())
+            {
+                throw new InvalidOperationException("ConfiguredServices are stored only once.");
+            }
+            context.Store(_ => typeof(IEnumerable<Type>), configuredServices); 
         }
     }
 }

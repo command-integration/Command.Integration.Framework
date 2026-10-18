@@ -14,6 +14,7 @@
 //
 
 using Command.Integration.Core.Exceptions;
+using System.Reflection;
 
 namespace Command.Integration.Environment.Validation.Implementation
 {
@@ -21,11 +22,10 @@ namespace Command.Integration.Environment.Validation.Implementation
         : IValidationRuleHandler
     {
         public ITarget CreateValidationRule(
-            IValidationEnvironmentContext context)
+            IValidationEnvironmentContext context, MethodInfo method)
         {
             IValidationWorkflowHandler handler = context.GetValidationWorkflowHandler();
             var bridge = handler.Build(context);
-            var method = context.GetTargetMethod();
             return bridge.Start<IValidation>()
                 .On(method);
         }

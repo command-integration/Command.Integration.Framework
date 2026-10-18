@@ -42,7 +42,7 @@ namespace Command.Integration.Core.Data.Implementation
         public bool GetDataType(MethodInfo method, out Type? dataType)
         {
             INameService nameService = GetNameService();
-            var dataTypeName = nameService.CreateName(method);
+            var dataTypeName = nameService.CreateArgumentPermutationClassName(method);
             (_, dataType) = context.Read<string, KeyValuePair<string, Type>>(
                 dataTypeName);
             return dataType != null;
@@ -62,7 +62,7 @@ namespace Command.Integration.Core.Data.Implementation
             out MethodToDataFactoryMapping? dataFactoryMapping)
         {
             var nameService = serviceProvider.GetRequiredService<INameService>();
-            var dataTypeName = nameService.CreateName(method);
+            var dataTypeName = nameService.CreateArgumentPermutationClassName(method);
             var settings = context.GetStoredSettings<Type>();
             dataFactoryMapping = settings
                 .GetSetting<string, MethodToDataFactoryMapping>( context, 

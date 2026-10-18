@@ -13,10 +13,11 @@
 // limitations under the License.
 //
 
-using ErrorManagement.DTO;
+using Command.Integration.Core;
+using Command.Integration.Validation.DTO;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnOnHandler
         : IOnOnHandler

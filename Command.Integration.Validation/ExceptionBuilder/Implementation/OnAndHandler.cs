@@ -14,9 +14,10 @@
 //
 
 
-using ErrorManagement.DTO;
+using Command.Integration.Core;
+using Command.Integration.Validation.DTO;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnAndHandler
         : IOnAndHandler
@@ -24,8 +25,7 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
         public void OnAnd(IExceptionBuilderContext context)
         {
             ExceptionBuilderState state = context.GetExceptionBuilderState();
-            var condition = state.ExceptionalConditions.Last();
-            condition.HasOr = false;
+            state.Operator = BooleanOperatorType.And;
             context.SetExceptionBuilderState(state);
         }
     }

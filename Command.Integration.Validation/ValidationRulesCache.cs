@@ -16,7 +16,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 
-namespace ErrorManagement
+namespace Command.Integration.Validation
 {
     public static class ValidationRulesCache
     {

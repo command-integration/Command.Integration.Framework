@@ -14,12 +14,12 @@
 //
 
 using Command.Integration.Core.Exceptions;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class ExceptionBuildHandler
         : IExceptionBuildHandler

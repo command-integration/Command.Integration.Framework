@@ -13,9 +13,9 @@
 // limitations under the License.
 //
 
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnThrowWhenHandler
         : IOnThrowWhenHandler
@@ -24,16 +24,23 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             Type exceptionType, string conditionId)
         {
             ExceptionBuilderState state = context.GetExceptionBuilderState();
-            var exceptionalCondition = state.ExceptionalConditions.Last();
-            exceptionalCondition.ExceptionType = exceptionType;
-            exceptionalCondition.ConditionId = conditionId;
+            state.ExceptionType = exceptionType;
+            state.ConditionId = conditionId;
+            state.ExceptionalConditions.Add(
+                new ExceptionalConditionNode(state.ExceptionType, state.NotFlag,
+                    state.Operator == BooleanOperatorType.Or, conditionId)
+                );
             state.Arguments.Clear();
+            context.SetExceptionBuilderState(state);
         }
 
         public void OnThrowWhen(IExceptionBuilderContext context,
             Type openImplementationType, Type exceptionType)
         {
+            ExceptionBuilderState state = context.GetExceptionBuilderState();
+            state.OpenExceptionalConditionType = openImplementationType;            
             var conditionId = BuildExceptionalConditionArguments(context, openImplementationType);
+            context.SetExceptionBuilderState(state);
             OnThrowWhen(context, exceptionType, conditionId);
         }
 
@@ -41,12 +48,10 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             IExceptionBuilderContext context, Type openImplementationType)
         {
             var state = context.GetExceptionBuilderState();
-            var condition = state.ExceptionalConditions.Last();
             var conditionBuilder = context.GetDelegateSelector();
             var conditionId = conditionBuilder.Build(
-                state.Target, condition.Parameter,
+                state.Target, state.Parameter,
                 state.Arguments, openImplementationType);
-            state.Arguments.Clear();
             return conditionId;
         }
     }

@@ -24,6 +24,12 @@ namespace Command.Integration.Core.NameService.Implementation
         {
             return provider.GetRequiredService<IMethodCallNameCreator>();
         }
+
+        public IMethodNameCreator GetMethodNameCreator()
+        {
+            return provider.GetRequiredService<IMethodNameCreator>();
+        }
+
         public ITypeNameCreator GetTypeNameCreator()
         {
             return provider.GetRequiredService<ITypeNameCreator>();

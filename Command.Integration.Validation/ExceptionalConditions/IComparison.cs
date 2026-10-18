@@ -15,7 +15,7 @@
 
 using Command.Integration.Core.Exceptions;
 
-namespace ErrorManagement.ExceptionalConditions
+namespace Command.Integration.Validation.ExceptionalConditions
 {
     public interface IComparison<TParameter, TException>
         : IExceptionalCondition<TException>

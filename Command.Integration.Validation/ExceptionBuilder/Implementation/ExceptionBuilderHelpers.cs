@@ -1,5 +1,6 @@
 ﻿using Command.Integration.Core.Exceptions;
-using ErrorManagement.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionBuilder;
 using Microsoft.Extensions.DependencyInjection;
 // Copyright (c) Yishak T. Lemmi. 
 //
@@ -16,7 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 // limitations under the License.
 //
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     public static class ExceptionBuilderHelpers
     {

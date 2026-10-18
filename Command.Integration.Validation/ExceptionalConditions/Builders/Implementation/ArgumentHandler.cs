@@ -15,10 +15,11 @@
 
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.Utility;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Linq.Expressions;
 
-namespace ErrorManagement.ExceptionalConditions.Builders.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ArgumentHandler
         : IArgumentHandler

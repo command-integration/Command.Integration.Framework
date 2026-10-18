@@ -13,11 +13,20 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
+using Command.Integration.Core.Proxy;
+using Command.Integration.Environment.Validation;
+
 namespace Command.Integration.Environment.Configuration
 {
     public interface IEnvironmentConfigurationContext
     {
-        IServiceProvider GetServiceProvider();
         IConfigureValidationHandler GetValidationConfigurationHandler();
+        IValidationConfiguration GetValidationConfiguration();
+        void StoreConfiguredServices(IEnumerable<Type> configuredServices);
+        IEnvironmentHandler GetValidationEnvironmentHandler();
+        object GetValidationTarget(Type serviceType);
+        bool HasValidationConfiguration(Type moduleType);
+        IPurposeProxyGenerator GetPurposeProxyGenerator();
     }
 }

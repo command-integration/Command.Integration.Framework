@@ -17,7 +17,6 @@ using Castle.DynamicProxy;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Utility;
 using System.Linq.Expressions;

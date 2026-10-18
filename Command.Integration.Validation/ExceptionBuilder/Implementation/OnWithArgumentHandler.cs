@@ -16,10 +16,9 @@
 using Command.Integration.Core;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using ErrorManagement.DTO;
-using System.Linq.Expressions;
+using Command.Integration.Validation.DTO;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnWithArgumentHandler
         : IOnWithArgumentHandler
@@ -28,16 +27,15 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             object? argument)
         {
             var state = context.GetExceptionBuilderState();
-            var exceptionalCondition = state.ExceptionalConditions.Last();
             state.Arguments.Add(
                 (ExceptionalConditionArgument)Activator.CreateInstance(
                     typeof(ComparisonValueArgument<>).MakeGenericType(argumentType),
-                    exceptionalCondition.Parameter,
+                    state.Parameter,
                     argument,
                     null // Note this is for the OpenImplementationType property of ComparisonValueArgument
                 )!
             );
-
+            context.SetExceptionBuilderState( state );
         }
 
         public void Argument(
@@ -46,17 +44,17 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             string stateArgumentPath)
         {
             var state = context.GetExceptionBuilderState();
-            var exceptionalCondition = state.ExceptionalConditions.Last();
             state.Arguments.Add(
                 (ExceptionalConditionArgument)Activator.CreateInstance(
                     typeof(ComparisonStateArgument<,>).MakeGenericType(
                         argumentType,stateType),
-                    exceptionalCondition.Parameter,
+                    state.Parameter,
                     stateDelegateName,
                     stateArgumentPath,
                     null // Note this is for the OpenImplementationType property of ComparisonStateArgument
                 )!
             );
+            context.SetExceptionBuilderState ( state );
         }
 
         public void Argument(IExceptionBuilderContext context, 
@@ -64,15 +62,14 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
             string[] parameterNames)
         {
             var state = context.GetExceptionBuilderState();
-            var exceptionalCondition = state.ExceptionalConditions.Last();
             INameService nameService = context.GetNameService();
 
-            var methodCall = state.Target.ToCallExpression(state.Target.DeclaringType!);
             state.Arguments.Add(
                 new PredicateArgument(
-                    nameService.CreateName(methodCall),
+                    nameService.CreateName(state.Target),
                     state.Target,
                     predicate,parameterNames));
+            context.SetExceptionBuilderState( state );
         }
     }
 }

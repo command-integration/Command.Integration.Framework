@@ -14,7 +14,7 @@
 
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder
+namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IValidationRuleBuilder
     {

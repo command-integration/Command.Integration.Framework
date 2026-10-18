@@ -22,7 +22,7 @@ using Command.Integration.Core.Data;
 using Command.Integration.Core.Proxy;
 using MvalidationTest.Command.Integration.Core;
 using Command.Integration.Environment.Extensions;
-using ErrorManagement.Extensions;
+using Command.Integration.Validation.Extensions;
 
 namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
 {

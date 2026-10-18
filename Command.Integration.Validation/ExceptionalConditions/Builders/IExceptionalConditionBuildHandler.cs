@@ -13,10 +13,10 @@
 // limitations under the License.
 //
 
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionalConditions.Builders
+namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IExceptionalConditionBuildHandler
     {

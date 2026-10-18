@@ -20,8 +20,8 @@ using Command.Integration.Core.Bridge.ClientBridge.Implementation;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
+using Command.Integration.Validation.ExceptionBuilder;
 using Command.Integration.Workflow.Bridge.Implementation;
-using ErrorManagement.ExceptionBuilder;
 using System.Reflection;
 
 namespace Command.Integration.Environment.Validation.Implementation

@@ -13,30 +13,22 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Bridge.ClientBridge;
 using Command.Integration.Core.Builder;
-using Command.Integration.Core.Proxy;
-using ErrorManagement.ExceptionBuilder;
-using System.Reflection;
+using Command.Integration.Validation.ExceptionBuilder;
 
 namespace Command.Integration.Environment.Validation
 {
     public interface IValidationEnvironmentContext
     {
-        void AddValidationTarget<TService>()
-            where TService : class;
-
         IBridgeBuilder GetBridgeBuilder();
 
         ICallbackCoordinator GetCallbackCoordinator();
 
         IClientBridge? GetClientBridge();
-
-        IValidationFilterHandler GetCreateValidationFilterHandler();
-
-        IPurposeProxyGenerator GetPurposeProxyGenerator();
 
         IBuilder GetServiceBuilder();
 
@@ -48,12 +40,6 @@ namespace Command.Integration.Environment.Validation
 
         void SetClientBridge(IClientBridge bridge);
 
-        Type? GetValidationTargetType(Type serviceType);
-
-        object GetValidationTarget(Type serviceType);
-
-        IValidationEnvironmentHandler GetValidationEnvironmentHandler();
-        void SetTargetMethod(MethodInfo method);
-        MethodInfo GetTargetMethod();
+        IEnumerable<IModuleValidationRule> GetModuleValidationRules();
     }
 }

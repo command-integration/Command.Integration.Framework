@@ -14,7 +14,6 @@
 //
 
 
-using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Exceptions;
 using System.Reflection;
 
@@ -22,6 +21,6 @@ namespace Command.Integration.Environment.Validation
 {
     public interface IValidationRuleHandler
     {
-        ITarget CreateValidationRule(IValidationEnvironmentContext context);
+        ITarget CreateValidationRule(IValidationEnvironmentContext context, MethodInfo method);
     }
 }

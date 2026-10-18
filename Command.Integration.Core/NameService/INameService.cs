@@ -24,6 +24,7 @@ namespace Command.Integration.Core.NameService
     {
         string CreateName(Type type);
         string CreateName(MethodCallExpression methodCall);
+        string CreateArgumentPermutationClassName(MethodInfo method);
         string CreateName(MethodInfo method);
     }
 }

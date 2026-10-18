@@ -13,20 +13,12 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.DTO;
-using Command.Integration.Core.NameService;
-using Command.Integration.Core.Proxy;
+using System.Reflection;
 
-namespace Command.Integration.Environment.Validation.Implementation
+namespace Command.Integration.Core.NameService
 {
-    internal class ValidationFilterHandler
-        : IValidationFilterHandler
+    public interface IMethodNameCreator
     {
-        public void CreateValidationRuleFilter<TService>(
-            IValidationEnvironmentContext context)
-            where TService : class
-        {
-            context.AddValidationTarget<TService>();
-        }
+        string CreateMethodName(INameStoreContext context, MethodInfo method);
     }
 }

@@ -18,7 +18,8 @@ using System.Reflection;
 
 namespace Command.Integration.Core.NameService.Implementation
 {
-    internal class NameServiceFacade(INameStoreContext context) : INameService
+    internal class NameServiceFacade(INameStoreContext context) 
+        : INameService
     {
         public string CreateName(Type type)
         {
@@ -32,10 +33,16 @@ namespace Command.Integration.Core.NameService.Implementation
             return callNameCreator.CreateMethodCallName(context, methodCall);
         }
 
-        public string CreateName(MethodInfo method)
+        public string CreateArgumentPermutationClassName(MethodInfo method)
         {
             var typeNameCreator = context.GetTypeNameCreator();
             return typeNameCreator.CreateMethodCallCaptureName(context, method);
+        }
+
+        public string CreateName(MethodInfo method)
+        {
+            var methodNameCreator  = context.GetMethodNameCreator();
+            return methodNameCreator.CreateMethodName(context, method);
         }
     }
 }

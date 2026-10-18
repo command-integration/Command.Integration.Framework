@@ -13,11 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Bridge.Builder;
-using Command.Integration.Core.Bridge.Callback;
-using ErrorManagement.ExceptionalConditions.Implementation;
-using System.Linq.Expressions;
-
 namespace Command.Integration.Environment.Configuration.Implementation
 {
     internal class ConfigureValidationHandler
@@ -25,72 +20,9 @@ namespace Command.Integration.Environment.Configuration.Implementation
     {
         public void Configure(IEnvironmentConfigurationContext context)
         {
-            ConfigureBridgeBuilder(context);
-            ConfigureBridgeTriggerBuilder(context);
-            ConfigureCallbackCoordinator(context);
-            ValidationConfiguration.InitializeValidation<IBridgeBuilder>(context.GetServiceProvider());
-        }
-
-        private void ConfigureBridgeBuilder(IEnvironmentConfigurationContext context) 
-        {
-            var methodName = nameof(IBridgeBuilder.SetMaximumSequenceLength);
-            if (!ValidationConfiguration.HasDescriptor(typeof(IBridgeBuilder), methodName))
-            {
-                ValidationConfiguration.AddValidation<IBridgeBuilder>(
-                    methodName,
-                    t => t.ForParameter("maximumSequenceLength")
-                        .WithArgument(typeof(int), 0)
-                        .ThrowWhen(typeof(GreaterThan<,>))
-                        .Build()
-                    );
-            }
-        }
-
-        private void ConfigureBridgeTriggerBuilder(IEnvironmentConfigurationContext context)
-        {
-            var methodName = nameof(IBridgeTriggerBuilder.If);
-            if (!ValidationConfiguration.HasDescriptor(typeof(IBridgeTriggerBuilder), methodName))
-            {
-                ValidationConfiguration.AddValidation<IBridgeTriggerBuilder>(
-                    methodName,
-                    t => t.ForParameter("methodCall")
-                        .WithArgument(typeof(MethodCallExpression), null)
-                        .Not()
-                        .ThrowWhen(typeof(Equal<,>))
-                        .And()
-                        .ForParameter("guard")
-                        .WithArgument(typeof(Func<bool>), null)
-                        .Not()
-                        .ThrowWhen(typeof(Equal<,>))
-                        .Build()
-                );
-            }
-        }
-
-        private void ConfigureCallbackCoordinator(IEnvironmentConfigurationContext context)
-        {
-            var method = typeof(ICallbackCoordinator).GetMethods()
-                .Where(m => m.Name == nameof(ICallbackCoordinator.Subscribe)
-                    && m.IsGenericMethod
-                    && m.GetGenericArguments().Length == 4)
-                .First();
-            if (!ValidationConfiguration.HasDescriptor(typeof(ICallbackCoordinator), method))
-            {
-                ValidationConfiguration.AddValidation<ICallbackCoordinator>(
-                    method,
-                    t => t.Coherent()
-                        .WithArgument(
-                            (object?[] data) =>
-                            {
-                                var routingMethod = data[3];
-                                var route = data[4];
-                                return !(routingMethod is null ^ route is null);
-                            },
-                            ["routingMethod", "route"])
-                        .ThrowWhen(typeof(Coherent<>))
-                        .Build()
-                 );
-            }
+            var validationConfiguration = context.GetValidationConfiguration();
+            var configuredServices = validationConfiguration.GetConfiguredModules();
+            context.StoreConfiguredServices(configuredServices);
         }
     }
 }

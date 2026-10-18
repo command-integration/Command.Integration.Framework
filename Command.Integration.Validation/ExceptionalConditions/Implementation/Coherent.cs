@@ -14,14 +14,13 @@
 //
 
 using Command.Integration.Core.Builder;
-using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.Extensions;
-using ErrorManagement.DTO;
+using Command.Integration.Validation.DTO;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionalConditions.Implementation
+namespace Command.Integration.Validation.ExceptionalConditions.Implementation
 {
     public class Coherent<TException>()
         : IExceptionalCondition<TException>, IConfigurable

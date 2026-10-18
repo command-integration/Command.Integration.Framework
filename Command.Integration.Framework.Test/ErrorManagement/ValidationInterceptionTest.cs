@@ -26,13 +26,13 @@ using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.Proxy;
 using Command.Integration.Environment.Extensions;
+using Command.Integration.Validation;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using Command.Integration.Validation.ExceptionBuilder;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
-using ErrorManagement;
-using ErrorManagement.ExceptionalConditions.Implementation;
-using ErrorManagement.ExceptionBuilder;
-using ErrorManagement.ExceptionBuilder.Implementation;
-using ErrorManagement.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
 using System.Reflection;
@@ -211,7 +211,6 @@ namespace Command.Integration.Framework.Test.ErrorManagement
             // 7. acquire builder to create a client bridge
             var builder = Provider.GetRequiredService<IBuilder>();
             IClientBridge bridge = builder.Build<IClientBridge, ClientBridge>();
-
             Func<MethodInfo, object?[], Exception> validator = bridge.Start<IValidation>()
                 .On(actionWithArgumentsMethod)
                 .ForParameter("first")

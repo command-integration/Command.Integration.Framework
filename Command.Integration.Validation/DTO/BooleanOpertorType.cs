@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-namespace ErrorManagement.DTO
+namespace Command.Integration.Validation.DTO
 {
     public enum BooleanOperatorType
     {

@@ -14,9 +14,10 @@
 //
 
 
-using ErrorManagement.DTO;
+using Command.Integration.Core;
+using Command.Integration.Validation.DTO;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnOrHandler
         : IOnOrHandler
@@ -24,8 +25,7 @@ namespace ErrorManagement.ExceptionBuilder.Implementation
         public void OnOr(IExceptionBuilderContext context)
         {
             ExceptionBuilderState state = context.GetExceptionBuilderState();
-            var condition = state.ExceptionalConditions.Last();
-            condition.HasOr = true;
+            state.Operator = BooleanOperatorType.Or;
             context.SetExceptionBuilderState(state);
         }
     }

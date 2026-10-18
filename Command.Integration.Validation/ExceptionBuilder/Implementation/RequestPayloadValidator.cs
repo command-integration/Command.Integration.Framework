@@ -16,7 +16,7 @@
 using Command.Integration.Core.Exceptions;
 using System.Reflection;
 
-namespace ErrorManagement.ExceptionBuilder.Implementation
+namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class RequestPayloadValidator
         : IValidationRule
