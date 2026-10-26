@@ -13,8 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
-
 namespace Command.Integration.Environment.Validation
 {
     public interface  IValidationConfiguration

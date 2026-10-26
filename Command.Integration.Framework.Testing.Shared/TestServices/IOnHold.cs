@@ -13,16 +13,14 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.NameService;
-using System.Linq.Expressions;
-using System.Reflection;
+using Command.Integration.Core.Bridge;
 
-namespace Command.Integration.Core.NameService
+namespace Command.Integration.Framework.Testing.Shared.TestServices
 {
-    public interface INameStoreContext
+    public interface IOnHold
+        : IState
     {
-        ITypeNameCreator GetTypeNameCreator();
-        IMethodCallNameCreator GetMethodCallNameCreator();
-        IMethodNameCreator GetMethodNameCreator();
+        IConnected TakeOffHold();
+        void PhoneHurledAgainstWall();
     }
 }

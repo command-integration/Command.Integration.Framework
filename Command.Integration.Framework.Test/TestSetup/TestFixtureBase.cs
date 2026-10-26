@@ -15,7 +15,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MvalidationTest.TestSetup
+namespace Command.Integration.Framework.Test.TestSetup
 {
     public abstract class TestFixtureBase : IDisposable
     {

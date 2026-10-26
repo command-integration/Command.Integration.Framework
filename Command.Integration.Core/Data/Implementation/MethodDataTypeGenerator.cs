@@ -127,7 +127,7 @@ namespace Command.Integration.Core.Data.Implementation
                 propertySetterBuilder.SetParameters([parameter.ParameterType]);
                 var setterToken = propertySetterBuilder.MetadataToken;
 
-                // describe what to emiit
+                // describe what to emit
                 var propertySetterIl = propertySetterBuilder.GetILGenerator();
                 propertySetterIl.Emit(OpCodes.Ldarg_0);
                 propertySetterIl.Emit(OpCodes.Ldarg_1);
@@ -189,10 +189,10 @@ namespace Command.Integration.Core.Data.Implementation
             ParameterExpression dataParameter = Expression.Parameter(typeof(object), "data");
 
             // convert to dataType
-            var typedDataParemeter = Expression.Convert(dataParameter, dataType);
+            var typedDataParameter = Expression.Convert(dataParameter, dataType);
 
             // we know dataType has exactly one constructor its parameters
-            // are identical to method parametrs and thus expected input parameter
+            // are identical to method parameters and thus expected input parameter
             var methodParameters = method.GetParameters();
             var ctor = dataType.GetConstructor([..
                 methodParameters.Select(p => p.ParameterType)])!;
@@ -213,7 +213,7 @@ namespace Command.Integration.Core.Data.Implementation
 
                 //property names are pascal case of the respected method parameter
 
-                MemberExpression propertyAccess = Expression.Property(typedDataParemeter, ctorParams[i].Name!.ToPascalCase());
+                MemberExpression propertyAccess = Expression.Property(typedDataParameter, ctorParams[i].Name!.ToPascalCase());
 
                 //box property to fit in array initializer
                 var boxedPropertyAccess = Expression.Convert(propertyAccess, typeof(object));

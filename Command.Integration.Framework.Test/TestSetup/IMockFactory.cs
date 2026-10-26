@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-namespace MvalidationTest.TestSetup
+namespace Command.Integration.Framework.Test.TestSetup
 {
     public interface IMockFactory
     {

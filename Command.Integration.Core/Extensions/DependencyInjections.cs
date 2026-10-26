@@ -98,10 +98,6 @@ namespace Command.Integration.Core.Extensions
         public static IServiceCollection AddCoreNameStoreServices(this IServiceCollection services)
         {
             services.AddSingleton<INameService,NameServiceFacade>();
-            services.AddSingleton<INameStoreContext, NameStoreContext>();
-            services.AddTransient<ITypeNameCreator, TypeFingerprintCreator>();
-            services.AddTransient<IMethodCallNameCreator, CallFingerPrintCreator>();
-            services.AddTransient<IMethodNameCreator, MethodFingerprintCreator>();
             return services;
         }
 

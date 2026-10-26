@@ -15,7 +15,6 @@
 
 using Command.Integration.Core.Bridge.Builders;
 using Command.Integration.Core.DTO;
-using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
@@ -106,9 +105,10 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             return triggerBuilder;
         }
 
-        public void CreateModule(string moduleName)
+        public IBridgeBuilder CreateModule(string moduleName)
         {
             context.CreateModule(moduleName);
+            return this;
         }
     }
 }

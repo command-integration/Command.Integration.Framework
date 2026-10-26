@@ -13,9 +13,7 @@
 // limitations under the License.
 //
 
-
-
-namespace MvalidationTest.Command.Integration.Core
+namespace Command.Integration.Framework.Test.Command.Integration.Core
 {
     internal record User(int Id, string Name, string Email);
     public interface IUserRegister

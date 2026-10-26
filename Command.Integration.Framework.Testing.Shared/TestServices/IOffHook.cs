@@ -13,13 +13,13 @@
 // limitations under the License.
 //
 
-using System.Linq.Expressions;
+using Command.Integration.Core.Bridge;
 
-namespace Command.Integration.Core.NameService
+namespace Command.Integration.Framework.Testing.Shared.TestServices
 {
-    public interface IMethodCallNameCreator
-        : IOperationHandler
+    public interface IOffHook
+    : IState
     {
-        string CreateMethodCallName(INameStoreContext context, MethodCallExpression methodCall);
+        IRinging CallDialed(string callee);
     }
 }

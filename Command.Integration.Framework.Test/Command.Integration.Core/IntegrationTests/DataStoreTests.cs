@@ -20,10 +20,10 @@ using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Proxy;
 using Command.Integration.Environment.Extensions;
+using Command.Integration.Framework.Test.TestSetup;
 using Microsoft.Extensions.DependencyInjection;
-using MvalidationTest.TestSetup;
 
-namespace MvalidationTest.Command.Integration.Core.IntegrationTests
+namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
 {
     public class DataStoreTestFixture : TestFixtureBase
     {

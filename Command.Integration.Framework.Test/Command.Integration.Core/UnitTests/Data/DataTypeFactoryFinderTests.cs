@@ -20,7 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 
 
-namespace MvalidationTest.Command.Integration.Core.UnitTests.Data
+namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.Data
 {
     public class TestTypeClass
     {

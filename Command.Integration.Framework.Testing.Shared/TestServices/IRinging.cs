@@ -13,12 +13,13 @@
 // limitations under the License.
 //
 
-using System.Reflection;
+using Command.Integration.Core.Bridge;
 
-namespace Command.Integration.Core.NameService
+namespace Command.Integration.Framework.Testing.Shared.TestServices
 {
-    public interface IMethodNameCreator
+    public interface IRinging
+        : IState
     {
-        string CreateMethodName(INameStoreContext context, MethodInfo method);
+        IConnected CallConnected();
     }
 }

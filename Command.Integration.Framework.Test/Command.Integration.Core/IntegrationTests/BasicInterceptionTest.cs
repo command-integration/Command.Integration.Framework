@@ -17,12 +17,11 @@
 using Command.Integration.Core.Utility;
 using Command.Integration.Core.Extensions;
 using Microsoft.Extensions.DependencyInjection;
-using MvalidationTest.TestSetup;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.Proxy;
-using MvalidationTest.Command.Integration.Core;
 using Command.Integration.Environment.Extensions;
 using Command.Integration.Validation.Extensions;
+using Command.Integration.Framework.Test.TestSetup;
 
 namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
 {

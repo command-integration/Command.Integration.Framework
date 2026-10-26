@@ -13,14 +13,25 @@
 // limitations under the License.
 //
 
-using System.Reflection;
+using Command.Integration.Core.Bridge;
 
-namespace Command.Integration.Core.NameService
+namespace Command.Integration.Framework.Testing.Shared.TestServices
 {
-    public interface ITypeNameCreator
-        : IOperationHandler
+    class PhoneCallTerminal
+        : IServiceBridgeTerminal
     {
-        string CreateTypeName(INameStoreContext context, Type type);
-        string CreateMethodCallCaptureName(INameStoreContext context, MethodInfo method);
+        public void Build()
+        {
+        }
+
+        public TTerminal Build<TTerminal>() where TTerminal : class
+        {
+            throw new NotImplementedException();
+        }
+
+        public TValue Create<TValue>() where TValue : struct
+        {
+            throw new NotImplementedException();
+        }
     }
 }

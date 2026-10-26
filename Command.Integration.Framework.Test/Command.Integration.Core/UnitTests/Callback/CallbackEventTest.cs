@@ -16,7 +16,7 @@
 using Command.Integration.Core.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace MvalidationTest.Command.Integration.Core.UnitTests.Callback
+namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.Callback
 {
     public class CallbackEventTestFixture : IDisposable
     {

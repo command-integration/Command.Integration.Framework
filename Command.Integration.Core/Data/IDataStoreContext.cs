@@ -22,12 +22,12 @@ namespace Command.Integration.Core.Data
 {
     public interface IDataStoreContext
     {
-        IDataChannel GetDataChannel(Type type);
-        bool GetDataType(MethodInfo method, out Type? dataType);
         IMethodDataTypeGenerator GetDataTypeGenerator();
         IDataTypeFactoryFinder GetDataTypeFactoryFinder();
-        bool HasMap(MethodInfo method, out MethodToDataFactoryMapping? dataFactoryMapping);
+        IDataChannel GetDataChannel(Type type);
         INameService GetNameService();
+        bool GetDataType(MethodInfo method, out Type? dataType);
+        bool HasMap(MethodInfo method, out MethodToDataFactoryMapping? dataFactoryMapping);
         void Store(string dataTypeName, MethodToDataFactoryMapping typeFactoryMap);
         ModuleBuilder GetModuleBuilder();
         void Store(Type dataType);

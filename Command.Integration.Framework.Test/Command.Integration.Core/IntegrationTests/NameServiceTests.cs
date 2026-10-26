@@ -17,12 +17,12 @@
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Utility;
+using Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.NameStore;
+using Command.Integration.Framework.Test.TestSetup;
 using Microsoft.Extensions.DependencyInjection;
-using MvalidationTest.Command.Integration.Core.UnitTests.Store;
-using MvalidationTest.TestSetup;
 using System.Linq.Expressions;
 
-namespace MvalidationTest.Command.Integration.Core.IntegrationTests
+namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
 {
     public class NameServiceTestsFixture
         : TestFixtureBase
@@ -81,7 +81,7 @@ namespace MvalidationTest.Command.Integration.Core.IntegrationTests
         {
             //test data
             Type moqMockFactory = typeof(Moq.MockFactory);
-            Type testSetupMockFactory = typeof(MvalidationTest.TestSetup.MockFactory);
+            Type testSetupMockFactory = typeof(MockFactory);
 
             var moqMockFactoryHash = NameServiceHelpers.GetFingerPrintHash(
                 [moqMockFactory.AssemblyQualifiedName!])[..16];

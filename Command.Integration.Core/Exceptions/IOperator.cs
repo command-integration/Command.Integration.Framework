@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core.Bridge;
-using System.Reflection;
 
 namespace Command.Integration.Core.Exceptions
 {

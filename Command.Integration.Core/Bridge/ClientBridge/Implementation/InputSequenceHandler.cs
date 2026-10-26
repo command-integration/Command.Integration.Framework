@@ -15,7 +15,6 @@
 
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Extensions;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -29,7 +28,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             MethodInfo method, 
             object?[] arguments)
         {
-            // 1.   capture the payload associted with the transition
+            // 1.   capture the payload associated with the transition
             IDataStoreService dataService = context.GetDataStoreService();
             var capturedData = dataService.CaptureMethodCallData(method,arguments);
 

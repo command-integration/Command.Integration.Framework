@@ -18,5 +18,7 @@ namespace Command.Integration.Core
     public interface ICommandClock
     {
         DateTime GetTime();
+        void Stop();
+        void Resume();
     }
 }

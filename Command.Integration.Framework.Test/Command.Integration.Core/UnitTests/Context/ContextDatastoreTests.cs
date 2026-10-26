@@ -14,11 +14,11 @@
 //
 
 using Microsoft.Extensions.DependencyInjection;
-using MvalidationTest.TestSetup;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.Context;
+using Command.Integration.Framework.Test.TestSetup;
 
-namespace MvalidationTest.Command.Integration.Core.UnitTests.Context
+namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.Context
 {
     public class ContextDatastoreTestFixture
        : TestFixtureBase

@@ -17,19 +17,13 @@
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Core.NameService;
 using Command.Integration.Environment.Extensions;
-using Command.Integration.Workflow.Bridge;
-using Command.Integration.Workflow.Bridge.EventBase;
-using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
-using MvalidationTest.Command.Integration.Core.IntegrationTests;
-using Stateless;
 using System.Linq.Expressions;
-using static MvalidationTest.Command.Integration.Core.UnitTests.Callback.CallbackCreationTest;
+using static Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.Callback.CallbackCreationTest;
 
-namespace MvalidationTest.Command.Integration.Core.UnitTests.Callback
+namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.Callback
 {
     public class CallbackCreationTestFixture : IDisposable
     {

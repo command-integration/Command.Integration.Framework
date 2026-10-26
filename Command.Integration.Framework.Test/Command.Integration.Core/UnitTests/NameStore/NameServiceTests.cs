@@ -14,19 +14,18 @@
 //
 
 using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Data;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Core.NameService;
+using Command.Integration.Core.Utility;
+using Command.Integration.Framework.Test.TestSetup;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
-using MvalidationTest.TestSetup;
 using System.Linq.Expressions;
-using NameStoreMockFactory = MvalidationTest.TestSetup.MockFactory;
+using Xunit.Abstractions;
+using Xunit.Sdk;
 
 
-namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
+namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.NameStore
 {
     public class NameServiceTestFixture
         : TestFixtureBase
@@ -38,15 +37,10 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
         protected override void AddServices(ServiceCollection services)
         {
             services.AddCoreNameStoreServices();
-            services.AddScoped<IMockFactory,NameStoreMockFactory>();
         }
 
         protected override void ReplaceServices(ServiceCollection services)
         {
-            services.Replace(ServiceDescriptor.Scoped(_ => new Mock<INameStoreContext>().Object));
-            services.Replace(ServiceDescriptor.Scoped(_ => new Mock<ITypeNameCreator>().Object));
-            services.Replace(ServiceDescriptor.Scoped(_ => new Mock<IMethodCallNameCreator>().Object));
-            services.Replace(ServiceDescriptor.Scoped(_ => new Mock<IDataTypeFactoryFinder>().Object));
         }
     }
 
@@ -72,20 +66,11 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
         {
             //test data
             Type stringType = typeof(string);
-            var expected = "String";
+            var expected = $"String_{
+                NameServiceHelpers.GetFingerPrintHash(
+                    [typeof(string).AssemblyQualifiedName ?? string.Empty])[0..16]}";
             
             // setup fixture
-            // 1. configure the mock name-store-context service
-            var context =_provider.GetRequiredService<INameStoreContext>();
-            Mock.Get(context).Setup(m=>m.GetTypeNameCreator())
-                .Returns(_provider.GetRequiredService<ITypeNameCreator>());
-
-            // 2. configure the mock type-name-creator service
-            var mockTypeNameCreator = _provider.GetRequiredService<ITypeNameCreator>();
-            Mock.Get(mockTypeNameCreator).Setup(m => m.CreateTypeName(
-                It.IsAny<INameStoreContext>(),
-                It.IsAny<Type>())).Returns(expected);
-
             // 3. obtaining the sut
             var nameService = _provider.GetRequiredService<INameService>();
 
@@ -97,91 +82,41 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
         }
 
         [Fact]
-        public void TestCreateUniqueInNameSpaceTypeName()
-        {
-            //test data
-            Type moqMockFactory = typeof(Moq.MockFactory);
-            Type testSetupMockFactory = typeof(MvalidationTest.TestSetup.MockFactory);
-
-            string moqMockFactoryName = "MockFactory";
-            string testSetupMockFactoryName = "MvalidationTestMockFactory";
-
-            // setup fixture
-            // 1. configure the mock name-store-context service
-            var context = _provider.GetRequiredService<INameStoreContext>();
-            Mock.Get(context).Setup(m => m.GetTypeNameCreator())
-                .Returns(_provider.GetRequiredService<ITypeNameCreator>());
-
-            // 2. configure the mock type-name-creator service
-            var mockTypeNameCreator = _provider.GetRequiredService<ITypeNameCreator>();
-            Mock.Get(mockTypeNameCreator).Setup(m => m.CreateTypeName(
-                It.IsAny<INameStoreContext>(),
-                It.IsAny<Type>())).Returns(
-                    (INameStoreContext _, Type type) =>
-                    {
-                        if (type == typeof(Moq.MockFactory))
-                        {
-                            return moqMockFactoryName;
-                        }
-                        return testSetupMockFactoryName;
-                    }
-                );
-
-            // 3. obtaining the sut
-            var nameService = _provider.GetRequiredService<INameService>();
-
-            // 4. run test
-            var moqMockFactoryNameResult = nameService.CreateName(moqMockFactory);
-            var testSetupMockFactoryNameResult = nameService.CreateName(testSetupMockFactory);
-
-            // 5. verify
-            Assert.Equal(moqMockFactoryName, moqMockFactoryNameResult);
-            Assert.Equal(testSetupMockFactoryName, testSetupMockFactoryNameResult);
-        }
-
-        [Fact]
         public void TestCreateUniqueGenericTypeName()
         {
             //test data
             Type action = typeof(Action);
-            Type openT1T2Action = typeof(Action<,>);
+            string[] actionFingerprint = [
+                action.AssemblyQualifiedName ?? action.Name];
             Type openT1Action = typeof(Action<>);
+            string[] openT1ActionFingerprint = [
+                openT1Action.AssemblyQualifiedName ?? openT1Action.Name];
+            Type openT1T2Action = typeof(Action<,>);
+            string[] openT1T2ActionFingerprint = [
+                openT1T2Action.AssemblyQualifiedName ?? openT1T2Action.Name];
             Type closedIntStringAction = typeof(Action<int, string>);
+            string[] closedIntStringActionFingerprint = [
+                closedIntStringAction.AssemblyQualifiedName ?? closedIntStringAction.Name];
             Type closedDoubleDateTimeAction = typeof(Action<double, DateTime>);
-            string expectedActionName ="Action";
-            string expectedOpenT1ActionName = "SystemAction";
-            string expectedOpenT1T2ActionName = "T1Action";
-            string expectedClosedIntStringActionName = "Int32Action";
-            string expectedClosedDoubleDateTimeActionName = "DateTimeAction";
+            string[] closedDoubleDateTimeActionFingerprint = [
+                closedDoubleDateTimeAction.AssemblyQualifiedName ?? closedDoubleDateTimeAction.Name];
+            
+            string expectedActionName = $"{action.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(actionFingerprint)[..16]}";
+            string expectedOpenT1ActionName = $"{openT1Action.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(openT1ActionFingerprint)[..16]}";
+            string expectedOpenT1T2ActionName = $"{openT1T2Action.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(openT1T2ActionFingerprint)[..16]}";
+            string expectedClosedIntStringActionName = $"{closedIntStringAction.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(closedIntStringActionFingerprint)[..16]}";
+            string expectedClosedDoubleDateTimeActionName = $"{closedDoubleDateTimeAction.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(closedDoubleDateTimeActionFingerprint)[..16]}";
 
-            // 1. configure the mock name-store-context service
-            var context = _provider.GetRequiredService<INameStoreContext>();
-            Mock.Get(context).Setup(m => m.GetTypeNameCreator())
-                .Returns(_provider.GetRequiredService<ITypeNameCreator>());
 
-            // 2. configure the mock type-name-creator service
-            var mockTypeNameCreator = _provider.GetRequiredService<ITypeNameCreator>();
-            Mock.Get(mockTypeNameCreator).Setup(m => m.CreateTypeName(
-                It.IsAny<INameStoreContext>(),
-                It.IsAny<Type>())).Returns(
-                    (INameStoreContext _, Type type) =>
-                    {
-                        if (type == action)
-                            return expectedActionName;
-                        if (type == openT1Action)
-                            return expectedOpenT1ActionName;
-                        if(type == openT1T2Action)
-                            return expectedOpenT1T2ActionName;
-                        if(type == closedIntStringAction)
-                            return expectedClosedIntStringActionName;
-                        return expectedClosedDoubleDateTimeActionName;
-                    }
-                );
-
-            // 3. obtaining the sut
+            // 1. obtaining the sut
             var nameService = _provider.GetRequiredService<INameService>();
             
-            // 4. run test
+            // 2. run test
             var actionName = nameService.CreateName(action);
             var openT1ActionName = nameService.CreateName(openT1Action);
             var openT1T2ActionName = nameService.CreateName(openT1T2Action);
@@ -189,12 +124,22 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
             var closedDoubleDateTimeActionName = nameService.CreateName(
                 closedDoubleDateTimeAction);
 
-            // 5. verify
+            // 3. verify
             Assert.Equal(expectedActionName,actionName);
             Assert.Equal(expectedOpenT1ActionName,openT1ActionName);
             Assert.Equal(expectedOpenT1T2ActionName, openT1T2ActionName);
             Assert.Equal(expectedClosedIntStringActionName, closedIntStringActionName);
             Assert.Equal(expectedClosedDoubleDateTimeActionName, closedDoubleDateTimeActionName);
+            Assert.NotEqual(actionName, openT1ActionName);
+            Assert.NotEqual(actionName,openT1T2ActionName);
+            Assert.NotEqual(actionName, closedIntStringActionName);
+            Assert.NotEqual(actionName, closedDoubleDateTimeActionName);
+            Assert.NotEqual(openT1ActionName, openT1T2ActionName);
+            Assert.NotEqual(openT1ActionName, closedIntStringActionName);
+            Assert.NotEqual(openT1ActionName, closedDoubleDateTimeActionName);
+            Assert.NotEqual(openT1T2ActionName, closedIntStringActionName);
+            Assert.NotEqual(openT1T2ActionName, closedDoubleDateTimeActionName);
+            Assert.NotEqual(closedIntStringActionName, closedDoubleDateTimeActionName);
         }
 
         [Fact]
@@ -203,30 +148,22 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
             // test data
             var testMethod = ((Expression<Func<TestInterface, Func<string,DateTime,AnotherTestInterface>>>)
                 (i => i.TestMethod)).SelectMethodExpression();
+            IEnumerable<string> testMethodSignature = ((IEnumerable<string>)[
+                testMethod.Object!.Type.AssemblyQualifiedName ?? testMethod.Object!.Type.Name,
+                ..NameServiceHelpers.GetArgumentList(testMethod.Method),
+                ..NameServiceHelpers.GetGenericArguments(testMethod.Method)
+            ]).Order();
+            var expectedTestMethodName = $"{testMethod.Method.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(testMethodSignature)[0..16]}";
 
-            // test fixture
-            // 1. configure the mock name-store-context service
-            var context = _provider.GetRequiredService<INameStoreContext>();
-            Mock.Get(context).Setup(m => m.GetMethodCallNameCreator())
-                .Returns(_provider.GetRequiredService<IMethodCallNameCreator>());
-
-            // 2. configure the mock method-call-name-creator service
-            var methodNameCreator = _provider.GetRequiredService<IMethodCallNameCreator>();
-            Mock.Get(methodNameCreator).Setup(m => m.CreateMethodCallName(
-                It.IsAny<INameStoreContext>(), It.IsAny<MethodCallExpression>()))
-                .Returns((INameStoreContext _, MethodCallExpression call) 
-                    => {
-                        return call.Method.Name;
-                    });
-
-            // 3. obtaining the sut
+            // 1. obtaining the sut
             var nameService = _provider.GetRequiredService<INameService>();
 
-            // 4. run test
-            var result = nameService.CreateName(testMethod);
+            // 2. run test
+            var actualName = nameService.CreateName(testMethod);
 
             // 5. verify
-            Assert.Equal(testMethod.Method.Name, result);
+            Assert.Equal(expectedTestMethodName, actualName);
         }
 
         [Fact]
@@ -235,42 +172,36 @@ namespace MvalidationTest.Command.Integration.Core.UnitTests.Store
             // test data
             var testMethod1 = ((Expression<Func<TestInterface, Func<string,DateTime,AnotherTestInterface>>>)
                 (i => i.TestMethod)).SelectMethodExpression();
-            var expectedName1 = testMethod1.Method.Name;
+            IEnumerable<string> testMethod1Signature = ((IEnumerable<string>)[
+                testMethod1.Object!.Type.AssemblyQualifiedName ?? testMethod1.Object!.Type.Name,
+                ..NameServiceHelpers.GetArgumentList(testMethod1.Method),
+                ..NameServiceHelpers.GetGenericArguments(testMethod1.Method)
+            ]).Order();
+            var expectedName1 = $"{testMethod1.Method.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(testMethod1Signature)[0..16]}";
 
             var testMethod2 = ((Expression<Func<AnotherTestInterface, Action<string,DateTime>>>)
                 (i  => i.TestMethod)).SelectMethodExpression();
-            var expectedName2 = $"AnotherTestInterface{testMethod2.Method.Name}";
+            IEnumerable<string> testMethod2Signature = ((IEnumerable<string>)[
+                testMethod2.Object!.Type.AssemblyQualifiedName ?? testMethod2.Object!.Type.Name,
+                ..NameServiceHelpers.GetArgumentList(testMethod2.Method),
+                ..NameServiceHelpers.GetGenericArguments(testMethod2.Method)
+            ]).Order();
+            var expectedName2 = $"{testMethod1.Method.Name}_" +
+                $"{NameServiceHelpers.GetFingerPrintHash(testMethod2Signature)[0..16]}";
 
             // test fixture
-            // 1. configure the mock name-store-context service
-            var context = _provider.GetRequiredService<INameStoreContext>();
-            Mock.Get(context).Setup(m => m.GetMethodCallNameCreator())
-                .Returns(_provider.GetRequiredService<IMethodCallNameCreator>());
-
-
-            // 2. configure the mock method-call-name-creator service
-            var methodNameCreator = _provider.GetRequiredService<IMethodCallNameCreator>();
-            Mock.Get(methodNameCreator).Setup(m => m.CreateMethodCallName(
-                It.IsAny<INameStoreContext>(), It.IsAny<MethodCallExpression>()))
-                .Returns((INameStoreContext _, MethodCallExpression call)
-                    =>
-                {
-                    if (call == testMethod1)
-                        return expectedName1;
-                    return expectedName2;
-                });
-
-            // 3. obtaining the sut
+            // 1. obtaining the sut
             var nameService = _provider.GetRequiredService<INameService>();
             
-            // 4. run test
-            var result1 = nameService.CreateName(testMethod1);
-            var result2 = nameService.CreateName(testMethod2);
+            // 2. run test
+            var actualMethodName1 = nameService.CreateName(testMethod1);
+            var actualMethodName2 = nameService.CreateName(testMethod2);
 
-            // 5. verify
-            Assert.Equal(expectedName1, result1);
-            Assert.Equal(expectedName2, result2);
-
+            // 3. verify
+            Assert.Equal(expectedName1, actualMethodName1);
+            Assert.Equal(expectedName2, actualMethodName2);
+            Assert.NotEqual(expectedName1, expectedName2);
         }
     }
 }

@@ -36,9 +36,24 @@ namespace Command.Integration.Core.Time.Implementation
     internal class CommandClock
         : ICommandClock
     {
+        private DateTime? _stopWatch = null;
         public DateTime GetTime()
         {
-            return DateTime.Now;
+            if(_stopWatch is null)
+            {
+                return DateTime.Now;
+            }
+            return _stopWatch.Value;
+        }
+
+        public void Stop()
+        {
+            _stopWatch  = DateTime.Now;
+        }
+
+        public void Resume() 
+        {
+            _stopWatch = null;
         }
     }
 }

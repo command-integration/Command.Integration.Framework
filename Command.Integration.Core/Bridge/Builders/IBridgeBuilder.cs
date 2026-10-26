@@ -15,9 +15,9 @@
 
 using Command.Integration.Core.DTO;
 
-// clients interfaces are defind by the client. The bridge requires their types
+// clients interfaces are defined by the client. The bridge requires their types
 // to be able to create dynamic implementations for them.
-// This requires a builder to create the workflow, to gether with initialilzation
+// This requires a builder to create the workflow, together with initialization
 // of the tool.
 namespace Command.Integration.Core.Bridge.Builder
 {
@@ -27,7 +27,7 @@ namespace Command.Integration.Core.Bridge.Builder
         // we assume that each state's interface methods return a type outside the 
         // the input language's set of interfaces (such types are automatically considered to be
         // terminal states.
-        void CreateModule(string ModuleName);
+        IBridgeBuilder CreateModule(string ModuleName);
         void Create<TStart>(DiscoveryOption option,
             int maximumSequenceLength = 10)
             where TStart: class,IState;

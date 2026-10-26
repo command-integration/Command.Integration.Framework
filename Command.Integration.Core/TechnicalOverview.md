@@ -1,25 +1,98 @@
 ﻿# Introduction
-In this document, we will provide a technical overview of the Command.Integration.Core project. This overview will cover the architecture, key components, and their interactions within the project. The goal is to give a clear understanding of how the project is structured and how it functions as a whole.
+In this document, we will provide a technical overview of the Command.Integration.Core project. The overview will cover the architecture, key components,
+and their interactions within the project. The goal is to give a clear understanding of how the project is structured and how it functions as a whole.
 ## Purpose
-The purpose of this technical overview is to provide developers and stakeholders with a comprehensive understanding of the Command.Integration.Core project. It aims to explain the design decisions, the rationale behind the architecture, and how different components work together to achieve the project's objectives. This document serves as a reference for anyone looking to contribute to or maintain the project.
+The purpose of this technical overview is to provide developers and stakeholders with a comprehensive understanding of the Command.Integration.Core 
+project. It aims to explain the design decisions, the rationale behind the architecture, and how different components work together to achieve the project
+objectives. This document serves as a reference for anyone looking to contribute to or maintain the project.
 ## Organization of the Document
-The document is organized into several sections, each focusing on a specific aspect of the Command.Integration.Core project. The sections include:
+The document is organized into three sections, each focusing on a specific aspect of the Command.Integration.Core project. The sections include:
 1. Overall objectives and goals of the project.
-3. Explanation of the key components and their responsibilities and interactions between them.
-5. Summary of the benefits and advantages of the design approach.
+2. Explanation of the key components and their responsibilities and interactions between them.
+3. Summary of the benefits and advantages of the design approach.
 
 # Overall Objectives and Goals
-The primary objective of the Command.Integration.Core project is to provide a robust and scalable framework for integrating 
-various command-based services. The project aims to facilitate seamless communication and coordination between different 
-components, ensuring that they can work together efficiently to achieve the desired outcomes. The strategic approach followed 
-is 
-- identify the key concerns of the integration problem, 
-- discover structural and behavioral patterns 
-- build general solutions around these patterns.  
+The primary objective of the Command.Integration.Framework is to provide a robust and scalable framework for integrating various domain specific 
+services. The framework aims to facilitate seamless communication and coordination between different components while each operates within a confined 
+domain context, referred to as environment, unaware of the existence of the components it interacts with. The aim is to reduce complexity to the benefit 
+of the developer of the client system. The developer, at each stage of the development process will be concerned with how the component at hand will 
+interact with its environment. Command.Integration.Framework, playing the role of the environment, collaborates with the target component to produce,
+on behalf of the client the desired outcome.  
+To achieve the primary objective the framework needs to address the following concerns:  
+- ensure reliable and transparently maintained state of the component
+- ensure concerns associated with deployment environment never spills over client components. This  means client components are not aware of anything 
+that happens in the deployment environment. The only thing that determines the outcome of client's operation are the operation's payload and the state 
+of the component.
 
-The goals of the project include the following objectives
-## Inter modular data flow
-This objective is concerned with providing operational environment for implicit data exchange among components of a service. 
+On the other hand client components are required to
+- establish a single point of entry to the operation's of the component
+- establish a single point of exit from the component to the outside world (the environment)
+- dedicate a single point of change in the state of the component. This point shall not be exposed to the outside world
+
+To distinguish what we have been referring to as client components from any other component we call them modules.
+A module, thus is defined as a business solution delivery unit that uses the Command.Integration.Framework to implement
+its business functions.
+
+The following major responsibilities are assigned to the framework to fulfil the objective described above
+## Manage Modular State
+Every non-trivial module has a state that is changed by the operations it performs. The framework is responsible for managing the state of the module
+in terms of its persistence, recovery and consistency. The framework is also responsible for providing a mechanism for the module to access its state.
+In the course of performing a system wide operation, the framework is responsible for ensuring the states of the modules involved in the operation are
+predictable and consistent. This can only be guaranteed only if the system-wide operation is atomic, i.e, the states of the modules are, permanently 
+changed only if the operations successfully completes, otherwise the states of the modules are rolled back to their previous state.
+## Provide Access to External Functions
+Every non-trivial module is dependent on other modules to successfully complete its operations. Such relations between modules is governed through 
+contracts that determines the protocol for data and control flow from the client (dependent) to the service (dependency). The framework is responsible
+for providing access to an implementation of the interface (not to the physical realization of the dependency).  This allows the framework to isolate the 
+call to the operation from the interface. Furthermore it takes control of coordinating different parties to fulfill the protocol that binds the 
+dependency to produce the desired outcome. This enables the client module treat a dependency like any other handler in side its boundary.
+On the other hand the framework is enabled to perform all of its responsibilities. 
+## Track External Call Sequence
+Tracking external call sequence represents a path in directional graph containing the dependency relationship between the modules of a system. We shall 
+refer to this graph as the execution graph. When a client of the system invokes an operation it triggers a chain of control descent along the
+external call sequence.  The framework is responsible for tracking the external call sequence to perform house keeping activities including maintenance
+of system wide state.
+## Manage Lifecycle of Modules
+From the point of view of a module its existence (with the exception of its state) is bound to its capability to perform an operation as part of an 
+external call sequence. On the other hand, the resource constraints on the deployment environment requires that no module should stay alive (has 
+footprint in the system's memory) unless it is required. This leads to modules being created and destroyed in the course of performing a system wide 
+operation. Taking into account to the static nature of the IoC container (DI), the framework is responsible for managing the lifecycle of modules.
+
+For the framework to be able to fulfil its responsibility a module should fulfil the following responsibilities
+## Define a Context
+The context is a structural element of the module which is responsible for the maintenance of its state. It also is the point at which the framework 
+is hooked to the module. This means it also serve as a conduit to the environment for the remaining elements. State management is a complex process 
+which require a collaborative effort of several services. The context is just an agent of module handlers and the façade to get access to primary 
+operations on state data. The framework incorporates the IContext module that a module context is responsible to define as a dependency and forward
+all state operations to this service. All external operations (with the exception of the .NET Framework Runtime) a module needs to invoke should be
+hosted by a module (the interface of its façade element). When a module element needs to invoke an external operation it requests the context to 
+resolve the interface on which the operation is defined. The context uses another dependency (IEnvironmentContext) to acquire an implementation of
+the requested module's façade element. The framework incorporates the IEnvironmentContext module that is used (when the appropriate configuration 
+conditions are met) to wrap the requested target module with a pipeline of proxies. This is the primary mechanism for the framework's intervention 
+to create the appropriate environment around the module. For now modular handler elements are resolved by the DI service provider, which is another 
+dependency of the Context. But this is a temporary configuration. As the framework evolves into the stage of implementing the External Call Sequence
+management subsystem handlers will be subject to interception for the framework to build External Call Sequence management operation around them.
+## Define a Façade
+The Façade is a structural element of the module which serves as a single entry from the outside world to the operations of the module. The façade is
+responsible to inspect the payload and current state of the module to determine which handler should handle the requested operation. As mentioned 
+above the façade is a primary point of integration with the framework. One concern that needs to be addressed is validation of operation payloads
+that have been brought into contact with the module at the façade. Currently the framework incorporate the Command.Integration.Validation subsystem
+which is responsible for orchestration of the validation process. In fact the subsystem demonstrates how the framework builds an executive environment
+around modules and will be used to demonstrate how the framework is intended to operate.
+## Define Handlers
+A handler is an element of the module to create a new state and request the context the new state is applied to the module. A handler mainly uses the 
+payload of the operation for which it is responsible and the current state of the module as input to produce the new state. When production of the new
+state requires it a handler may (fully or partially) delegate the production of the new state to an outsider dependency module. This is the mechanism 
+for the emergence of External Call Sequence that may cascade across multiple modules. The framework's responsibility to track a live External Call 
+Sequence is at the root of module lifecycle management, system-wide state management, asynchronous execution of operations and more.  
+
+The distribution of responsibilities among the framework and application modules is essential for the framework to meet its primary objective. However
+its use-case is not limited by the lack of complete adherence of modules to the stated responsibilities. Client applications can always choose a 
+selection of features to benefit from and manually extract those features from the framework. Most of testcases are aimed at isolated features and 
+use a similar approach to isolate the targeted feature. 
+
+# Architectural and Design Patterns
+We start this section by describing the 
 A component should only know what data it needs and how to produce the data it is responsible for. 
 This is a significant result because it removes unnecessary coupling between components.
 ## Stateless Components

@@ -20,7 +20,7 @@ using System.Reflection;
 namespace Command.Integration.Core.NameService
 {
     public interface INameService
-        //: IModule
+        : IModule, IOperationHandler
     {
         string CreateName(Type type);
         string CreateName(MethodCallExpression methodCall);

@@ -14,7 +14,7 @@
 //
 
 using Moq;
-namespace MvalidationTest.TestSetup
+namespace Command.Integration.Framework.Test.TestSetup
 {
     internal class MockFactory
         : IMockFactory

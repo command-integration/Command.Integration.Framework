@@ -15,7 +15,6 @@
 
 
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.NameService;
 using System.Reflection;
 
 namespace Command.Integration.Core.Data
