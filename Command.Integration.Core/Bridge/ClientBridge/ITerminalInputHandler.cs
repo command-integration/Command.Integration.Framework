@@ -20,6 +20,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge
     public interface ITerminalInputHandler
         : IOperationHandler
     {
-        object Handle(IClientBridgeContext context, MethodInfo method, object?[] arguments);
+        object Handle(IClientBridgeContext context, 
+            MethodInfo method, object?[] arguments);
     }
 }

@@ -25,7 +25,7 @@ namespace Command.Integration.Workflow.Bridge.EventBase
             IServiceBridgeContext bridgeContext,
             string name) : base(bridgeContext, name){}
 
-        public override void Handle(MachineTransition transition)
+        public override void Handle(MethodCallExpression transition)
         {
             ICallbackCoordinatorInternal callbackCoordinator = Context
                 .GetCallbackCoordinatorInternal();
@@ -50,7 +50,7 @@ namespace Command.Integration.Workflow.Bridge.EventBase
     {
         public string Name => name;
 
-        public virtual void Handle(MachineTransition transition)
+        public virtual void Handle(MethodCallExpression transition)
         {
             // make sure that only OnTransitionCompleted and OnInternal
             // are emitted when reentry is in progress

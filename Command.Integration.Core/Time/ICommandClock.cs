@@ -13,7 +13,7 @@
 // limitations under the License.
 //
 
-namespace Command.Integration.Core
+namespace Command.Integration.Core.Time
 {
     public interface ICommandClock
     {

@@ -13,13 +13,14 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.StateMachine;
 using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
-    internal class ValidationExceptionBuilder(IExceptionBuilderContext context)
-        : IValidationRuleBuilder
+    public class ValidationExceptionBuilder(IExceptionBuilderContext context)
+        : IValidationRuleBuilder,IDisposable
     {
         public void OnOn(MethodInfo target) 
         { 
@@ -111,6 +112,115 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         public void OnThrowWhen(Type openImplementationType)
         {
             OnThrowWhen(openImplementationType, typeof(ArgumentException));
+        }
+
+        public void Subscribe()
+        {
+            var callbackCoordinator = context.GetCallbackCoordinator();
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IValidation,
+                Func<MethodInfo, ITarget>, IValidationRuleBuilder, Action<MethodInfo>>(
+                v => v.On, b => b.OnOn, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ForParameter, b => b.OnForParameter, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ForParameter, b => b.OnForParameter, this);
+
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
+                    c => c.WithArgument, b => b.OnWithArgument, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Type, Type, object, string, string, ICondition>,
+                IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
+                    t => t.WithArgument, b => b.OnWithArgument, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Func<object?[], bool>, string[], ICondition>,
+                IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
+                    t => t.WithArgument, b => b.OnWithArgument, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<Type, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, IExpression>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ICondition,
+                Func<Type, Type, IExpression>, IValidationRuleBuilder, Action<Type, Type>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ICondition,
+                Func<Type, IExpression>, IValidationRuleBuilder, Action<Type>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<Type, string, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string, string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<string, string, IExpression>,
+                IValidationRuleBuilder, Action<string, string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<Type, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, IExpression>,
+                IValidationRuleBuilder, Action<string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, string, IExpression>, IValidationRuleBuilder,
+                Action<string, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IExpression,
+                Func<IOperator>, IValidationRuleBuilder, Action>(
+                    o => o.Or, b => b.OnOr, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IExpression,
+                Func<IOperator>, IValidationRuleBuilder, Action>(
+                    o => o.And, b => b.OnAnd, this);
+
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<ICondition>, IValidationRuleBuilder, Action>(
+                    o => o.Not, b => b.OnNot, this);
+        }
+
+        public void Dispose()
+        {
+            var callbackCoordinator = context.GetCallbackCoordinator();
+            callbackCoordinator.Unsubscribe(this);
         }
     }
 }

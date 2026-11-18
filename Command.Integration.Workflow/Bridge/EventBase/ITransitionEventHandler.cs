@@ -14,12 +14,13 @@
 //
 
 using Command.Integration.Core.Bridge;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge.EventBase
 {
     public interface ITransitionEventHandler
         : IDomainElement
     {
-        void Handle(MachineTransition transition);
+        void Handle(MethodCallExpression transition);
     }
 }

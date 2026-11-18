@@ -21,30 +21,15 @@ namespace Command.Integration.Workflow.Bridge.Implementation
     internal class FSMInputHandler
         : IFSMInputHandler
     {
-        public bool CreateTrigger(IServiceBridgeContext context, 
-            FSMInput? fsmInput, out string trigger)
+        public bool CreateTrigger(IServiceBridgeContext context, FSMInput? fsmInput, 
+            out MethodCallExpression trigger, out object?[] payload)
         {
-            // check the provided channel is valid
-            //ErrorManagementExtension.Create()
-            //    .When(() => fsmInput == null)
-            //    .Notify(ERRORS.EMPTY_COLLECTION, "of FSMInput")
-            //    .Throw<InvalidOperationException>();
+            // store the current transition
+            context.SetCurrentTransition(fsmInput!.Transition);
 
-            // obtain method call expression from the metadata
-            var transitionInvereMap = context.GetResource<
-                Func<string, MethodCallExpression>>();
-            var methodCall = transitionInvereMap!(fsmInput!.Transition);
-
-            // convert the payload to its interception original format
-            var store = context.GetDataStoreService();
-            var mapping = store.ConfigureMethodCall(methodCall.Method);
-            var inputPayload = fsmInput.Payload;
-            object?[] payload = (inputPayload == null)
-                ? [] : mapping.DataPresenter(fsmInput!.Payload!);
-
-            // store the current transition payload
-            context.SetResource(payload);
-            trigger = fsmInput.Transition;
+            // set out parameters
+            trigger = fsmInput!.Transition;
+            payload = fsmInput!.Payload ?? [];
             return true;
         }
     }

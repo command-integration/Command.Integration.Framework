@@ -20,6 +20,7 @@ using Command.Integration.Core.Bridge.ClientBridge.Implementation;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
+using Command.Integration.StateMachine;
 using Command.Integration.Validation.ExceptionBuilder;
 using Command.Integration.Workflow.Bridge.Implementation;
 using System.Reflection;
@@ -31,124 +32,119 @@ namespace Command.Integration.Environment.Validation.Implementation
     {
         public IClientBridge Build(IValidationEnvironmentContext context)
         {
-            var bridge = context.GetClientBridge();
-            if (bridge == null)
-            {
-                ICallbackCoordinator callbackCoordinator = context.GetCallbackCoordinator();
-                IValidationRuleBuilder ruleEngine = context.GetValidationRuleBuilder();
+            ICallbackCoordinator callbackCoordinator = context.GetCallbackCoordinator();
+            IValidationRuleBuilder ruleEngine = context.GetValidationRuleBuilder();
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IValidation,
-                    Func<MethodInfo, ITarget>, IValidationRuleBuilder, Action<MethodInfo>>(
-                        v => v.On, b => b.OnOn, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IValidation,
+                Func<MethodInfo, ITarget>, IValidationRuleBuilder, Action<MethodInfo>>(
+                    v => v.On, b => b.OnOn, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, ITarget,
-                    Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
-                        t => t.ForParameter, b => b.OnForParameter, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ForParameter, b => b.OnForParameter, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
-                        t => t.ForParameter, b => b.OnForParameter, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ForParameter, b => b.OnForParameter, ruleEngine);
 
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnInternal, ICondition,
-                    Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
-                        c => c.WithArgument, b => b.OnWithArgument, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
+                    c => c.WithArgument, b => b.OnWithArgument, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnInternal, ICondition,
-                    Func<Type, Type, object, string, string, ICondition>,
-                    IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
-                        t => t.WithArgument, b => b.OnWithArgument, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Type, Type, object, string, string, ICondition>,
+                IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
+                    t => t.WithArgument, b => b.OnWithArgument, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnInternal, ICondition,
-                    Func<Func<object?[], bool>, string[], ICondition>,
-                    IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
-                        c => c.WithArgument, b => b.OnWithArgument, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<Func<object?[], bool>, string[], ICondition>,
+                IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
+                    c => c.WithArgument, b => b.OnWithArgument, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<Type, string, IExpression>,
-                    IValidationRuleBuilder, Action<Type, string>>(
-                        o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<Type, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<string, IExpression>, IValidationRuleBuilder, Action<string>>(
-                        t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, IExpression>, IValidationRuleBuilder, Action<string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, ICondition,
-                    Func<Type, Type, IExpression>, IValidationRuleBuilder, Action<Type, Type>>(
-                        t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ICondition,
+                Func<Type, Type, IExpression>, IValidationRuleBuilder, Action<Type, Type>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, ICondition,
-                    Func<Type, IExpression>, IValidationRuleBuilder, Action<Type>>(
-                        t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ICondition,
+                Func<Type, IExpression>, IValidationRuleBuilder, Action<Type>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, ITarget,
-                    Func<Type, string, string, IExpression>,
-                    IValidationRuleBuilder, Action<Type, string, string>>(
-                        t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<Type, string, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string, string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, ITarget,
-                    Func<string, string, IExpression>,
-                    IValidationRuleBuilder, Action<string, string>>(
-                        t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, ITarget,
+                Func<string, string, IExpression>,
+                IValidationRuleBuilder, Action<string, string>>(
+                    t => t.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<Type, string, IExpression>,
-                    IValidationRuleBuilder, Action<Type, string>>(
-                        o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<Type, string, IExpression>,
+                IValidationRuleBuilder, Action<Type, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<string, IExpression>,
-                    IValidationRuleBuilder, Action<string>>(
-                        o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, IExpression>,
+                IValidationRuleBuilder, Action<string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IOperator,
-                    Func<string, string, IExpression>, IValidationRuleBuilder,
-                    Action<string, string>>(
-                        o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IOperator,
+                Func<string, string, IExpression>, IValidationRuleBuilder,
+                Action<string, string>>(
+                    o => o.ThrowWhen, b => b.OnThrowWhen, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IExpression,
-                    Func<IOperator>, IValidationRuleBuilder, Action>(
-                        o => o.Or, b => b.OnOr, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IExpression,
+                Func<IOperator>, IValidationRuleBuilder, Action>(
+                    o => o.Or, b => b.OnOr, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnEntryFrom, IExpression,
-                    Func<IOperator>, IValidationRuleBuilder, Action>(
-                        o => o.And, b => b.OnAnd, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnEntryFrom, IExpression,
+                Func<IOperator>, IValidationRuleBuilder, Action>(
+                    o => o.And, b => b.OnAnd, ruleEngine);
 
-                callbackCoordinator.Subscribe<
-                    WorkflowDomain.OnInternal, ICondition,
-                    Func<ICondition>, IValidationRuleBuilder, Action>(
-                        o => o.Not, b => b.OnNot, ruleEngine);
+            callbackCoordinator.Subscribe<
+                WorkflowDomain.OnInternal, ICondition,
+                Func<ICondition>, IValidationRuleBuilder, Action>(
+                    o => o.Not, b => b.OnNot, ruleEngine);
 
-                // 2. acquire an IBridgeBuilder service
-                IBridgeBuilder bridgeBuilder = context.GetBridgeBuilder();
+            // 2. acquire an IBridgeBuilder service
+            IBridgeBuilder bridgeBuilder = context.GetBridgeBuilder();
 
-                bridgeBuilder.CreateModule("ExceptionBuilder");
+            bridgeBuilder.CreateModule("ExceptionBuilder");
 
-                // 3. Setup workflow engine to create the LogicalExpression language compiler
-                bridgeBuilder.Create<IValidation>(DiscoveryOption.Complete,100);
+            // 3. Setup workflow engine to create the LogicalExpression language compiler
+            bridgeBuilder.Create<IValidation>(DiscoveryOption.Complete,100);
 
-                // 7. acquire builder to create a client bridge
-                IBuilder builder = context.GetServiceBuilder();
-                bridge = builder.Build<IClientBridge, ClientBridge>();
-                context.SetClientBridge(bridge);
-            }
+            // 7. acquire builder to create a client bridge
+            IBuilder builder = context.GetServiceBuilder();
+            IClientBridge bridge = builder.Build<IClientBridge, ClientBridge>();            
             return bridge;
         }
     }

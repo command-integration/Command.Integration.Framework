@@ -14,18 +14,30 @@
 //
 
 using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.NameService;
 using Command.Integration.Validation.DTO;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionalConditions.Builders.Implementation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class ExceptionBuilderContext(
-        IServiceProvider serviceProvider,
+        IOnAndHandler andHandler,
+        IOnNotHandler notHandler,
+        IOnOrHandler orHandler,
+        IExceptionalConditionBuilderContext exceptionalConditionBuilderContext,
+        IOnThrowWhenHandler throwWhenHandler,
         IServiceScopeFactory scopeFactory,
-        IContext context)
+        IExceptionBuildHandler exceptionBuildHandler,
+        IOnForParameterHandler forParameterHandler,
+        IOnWithArgumentHandler withArgumentHandler,
+        IDelegateSelectorInternal delegateSelector,
+        IOnOnHandler onHandler,
+        IContext context,
+        IEnvironmentContext environmentContext)
         : IExceptionBuilderContext
     {
         public void SetExceptionBuilderState(ExceptionBuilderState state)
@@ -51,62 +63,67 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 
         public IOnAndHandler GetOnAndHandler()
         {
-            return serviceProvider.GetRequiredService<IOnAndHandler>();
+            return andHandler;
         }
 
         public IOnNotHandler GetOnNotHandler()
         {
-            return serviceProvider.GetRequiredService<IOnNotHandler>();
+            return notHandler;
         }
 
         public IOnOrHandler GetOnOrHandler()
         {
-            return serviceProvider.GetRequiredService<IOnOrHandler>();
+            return orHandler;
         }
 
         public IOnThrowWhenHandler GetOnThrowWhenHandler()
         {
-            return serviceProvider.GetRequiredService<IOnThrowWhenHandler>();
+            return throwWhenHandler;
         }
 
         public IExceptionalConditionBuilderContext GetExceptionalConditionBuilderContext()
         {
-            return serviceProvider.GetRequiredService<IExceptionalConditionBuilderContext>();
+            return exceptionalConditionBuilderContext;
         }
 
         public IExceptionBuildHandler GetBuildHandler()
         {
-            return serviceProvider.GetRequiredService<IExceptionBuildHandler>();
+            return exceptionBuildHandler;
         }
 
         public IOnForParameterHandler GetOnForParameterHander()
         {
-            return serviceProvider.GetRequiredService<IOnForParameterHandler>();
+            return forParameterHandler;
         }
 
         public IOnWithArgumentHandler GetOnWithArgumentHandler()
         {
-            return serviceProvider.GetRequiredService<IOnWithArgumentHandler>();
+            return withArgumentHandler;
         }
 
         public IDelegateSelectorInternal GetDelegateSelector()
         {
-            return serviceProvider.GetRequiredService<IDelegateSelectorInternal>();
+            return delegateSelector;
         }
 
         public IOnOnHandler GetOnOnHandler()
         {
-            return serviceProvider.GetRequiredService<IOnOnHandler>();
+            return onHandler;
         }
 
         public INameService GetNameService()
         {
-            return serviceProvider.GetRequiredService<INameService>();
+            return environmentContext.GetModule<INameService>();
         }
 
         public IServiceScopeFactory GetScopeFactory()
         {
             return scopeFactory;
+        }
+
+        public ICallbackCoordinator GetCallbackCoordinator()
+        {
+            return environmentContext.GetModule<ICallbackCoordinator>();
         }
     }
 }

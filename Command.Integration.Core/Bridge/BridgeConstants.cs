@@ -24,6 +24,6 @@ namespace Command.Integration.Core.Bridge
         public const string GLOBAL_GUARD = "GlobalGuard";
         internal const string MAXIMUM_SEQUENCE_LENGTH = "MaximumSequenceLength";
 
-        public const int STATELESS_TRANSITION_CYCLE_LENGTH = 3;
+        public const string PROTOCOL = "Protocol";
     }
 }

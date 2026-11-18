@@ -13,17 +13,16 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Framework.Testing.Shared.PhoneCallMediation;
+using Command.Integration.Core.Time;
+using Command.Integration.Environment.TelephoneCallProtocolServices;
+using Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown;
 using Command.Integration.Framework.Testing.Shared.TestFixtures;
-using Command.Integration.Framework.Testing.Shared.TestServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Moq;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
@@ -105,7 +104,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
         {
             // arrange
             var scenario = new PhoneCallMediationScenario();
-            scenario.Initialize(Provider);
+            scenario.Initialize();
             var clock = Provider.GetRequiredService<ICommandClock>();
             var observer = Provider.GetRequiredService<TransitionObserver>();
             var callDialedTrigger = (

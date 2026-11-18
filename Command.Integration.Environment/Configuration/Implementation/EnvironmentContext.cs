@@ -31,5 +31,25 @@ namespace Command.Integration.Environment.Configuration.Implementation
             var handler = context.GetValidationEnvironmentHandler();
             return handler.GetValidationProxy(context, moduleType);
         }
+
+        public TModule GetModule<TModule>(string clientId, string protocolId, string purpose) where TModule : class
+        {
+            throw new NotImplementedException();
+        }
+
+        public object GetModule(Type moduleType, string clientId, string protocolId, string purpose)
+        {
+            throw new NotImplementedException();
+        }
+
+        public TModule GetModule<TModule>(object key)
+        {
+            throw new NotImplementedException();
+        }
+
+        public object GetModule(Type moduleType, object key)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

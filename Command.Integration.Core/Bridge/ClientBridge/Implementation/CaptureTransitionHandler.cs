@@ -25,15 +25,8 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
         public void HandleTransition(IClientBridgeContext context, MethodInfo method, object?[] arguments)
         {
             //  3.  determine which transition has been carried out
-            var nameService = context.GetNameService();
-            Func<Type, string> stateMap = context.GetStateMap();
             var currentState = context.GetCurrentState();
-            string currentStateName = stateMap(currentState);
-            Dictionary<string, MethodCallExpression[]> stateTransitions =
-                context.GetStateTransitions();
-            var currentTransition = stateTransitions[currentStateName]
-                .First(call => nameService.CreateName(call) ==
-                    nameService.CreateName(method.ToCallExpression(currentState)));
+            var currentTransition = method.ToCallExpression(currentState);
             context.SetCurrentTransition(currentTransition);
         }
     }

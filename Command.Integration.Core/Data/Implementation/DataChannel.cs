@@ -36,6 +36,12 @@ namespace Command.Integration.Core.Data.Implementation
 
         public event EventHandler<CommandDataEventArgs<TData>>? Created;
         public event EventHandler<CommandDataEventArgs<TData>>? Consumed;
+
+        public void Clear()
+        {
+            _queue.Clear();
+        }
+
         public TData? Consume(string consumer)
         {
             //ErrorManagementExtension.Create()

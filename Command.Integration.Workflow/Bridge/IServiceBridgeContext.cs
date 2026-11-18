@@ -14,13 +14,12 @@
 //
 
 
-using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Data;
-using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Command.Integration.Workflow.Bridge.EventBase;
+using Command.Integration.Core.Time;
+using Command.Integration.StateMachine.FiniteStateMachine;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge
 {
@@ -38,37 +37,9 @@ namespace Command.Integration.Workflow.Bridge
 
         ICommandClock GetCommandClock();
 
-        ICallbackCoordinatorInternal GetCallbackCoordinatorInternal();
+        MethodCallExpression GetCurrentTransition();
 
-        IStateEventHandler GetOnExit();
-
-        IStateEventHandler GetOnEntry();
-
-        ITransitionEventHandler GetOnEntryFrom();
-
-        IStateEventHandler GetOnActivate();
-
-        IStateEventHandler GetOnDeactivate();
-
-        IStatelessDriver GetStatelessDriver();
-
-        ICallbackCoordinator GetCallbackCoordinator();
-
-        void SetCurrentState(string state);
-
-        string GetCurrentState();
-
-        void SetCurrentTransition(string state);
-
-        string GetCurrentTransition();
-
-        ITransitionEventHandler GetOnTransitionCompleted();
-
-        ITransitionEventHandler GetOnTransitioned();
-
-        ITransitionEventHandler GetOnInternal();
-
-        IDataStoreService GetDataStoreService();
+        void SetCurrentTransition(MethodCallExpression currentTransition);
 
         IServiceBridgeTerminal GetBridgeTerminal();
 
@@ -76,14 +47,9 @@ namespace Command.Integration.Workflow.Bridge
 
         string GetModuleName();
 
-        IReentryTransitionFilter GetReentryTransitionFilter();
-
-        TransitionStage GetTransitionStage();
-
-        void SetTransitionStage(TransitionStage transitionStage);
-
-        bool GetReentryFlag();
-
-        void SetReentryFlag(bool flag);
+        IStateMachine GetStateMachine();
+        void Reset();
+        string? GetCurrentProtocol();
+        void SetCurrentProtocol(string protocol);
     }
 }

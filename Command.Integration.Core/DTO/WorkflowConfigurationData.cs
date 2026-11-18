@@ -39,6 +39,6 @@ namespace Command.Integration.Core.DTO
     // its dynamic version Func<TInterface, Delegate, MethodCallExpression>
     public record TriggerConfigurationData(
         MethodCallExpression Trigger,
-        Func<bool>? Guard = null
+        Func<object?[], bool>? Guard = null
     );
 }

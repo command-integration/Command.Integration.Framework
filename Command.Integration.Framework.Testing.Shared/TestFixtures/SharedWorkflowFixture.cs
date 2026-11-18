@@ -13,10 +13,14 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
+using Command.Integration.Core.Bridge.ClientBridge;
 using Command.Integration.Core.Extensions;
+using Command.Integration.Environment;
 using Command.Integration.Environment.Extensions;
-using Command.Integration.Framework.Testing.Shared.TestServices;
+using Command.Integration.Environment.TelephoneCallProtocolServices;
+using Command.Integration.StateMachine.Extensions;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,10 +38,11 @@ namespace Command.Integration.Framework.Testing.Shared.TestFixtures
         {
             Services.AddIntegrationCoreServices();
             Services.AddCoreDataContextServices();
-            Services.AddCoreNameStoreServices();
             Services.AddCoreDataStoreServices();
             Services.AddCoreBridgeServices();
+            Services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
             Services.AddCoreCallbackCoordinationServices();
+            Services.AddStateMachineServices();
             Services.AddWorkflowServices();
             Services.AddValidationEnvironment();
             Services.AddSingleton<TransitionObserver>();

@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
 using Command.Integration.Validation.DTO;
@@ -37,5 +38,6 @@ namespace Command.Integration.Validation.ExceptionBuilder
         IOnOnHandler GetOnOnHandler();
         INameService GetNameService();
         IServiceScopeFactory GetScopeFactory();
+        ICallbackCoordinator GetCallbackCoordinator();
     }
 }

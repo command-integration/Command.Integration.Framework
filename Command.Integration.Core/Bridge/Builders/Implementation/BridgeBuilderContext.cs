@@ -14,20 +14,28 @@
 //
 
 using Command.Integration.Core.Bridge.Builders;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
     internal class BridgeBuilderContext(
-        IServiceProvider provider,
         IContext context,
+        IBridgeBuilderHandler buildHandler,
+        IFSMDiscoverer fsmDiscoverer,
+        IBridgeBuilderTriggerHandler triggerBuilderHandler,
         IEnvironmentContext environment)
         : IBridgeBuilderContext
     {
+
+        public IBridgeTriggerBuilder GetTriggerBuilder()
+        {
+            return new BridgeTriggerBuilder(this);
+        }
+
         public void AddTerminal(Type stateType)
         {
             AddState(
@@ -65,11 +73,6 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             return GetAllStates(onlyNonTerminal:true);
         }
 
-        public IBridgeTriggerBuilder GetTriggerBuilder()
-        {
-            return environment.GetModule<IBridgeTriggerBuilder>();
-        }
-
         void IBridgeBuilderContext.AddNonTerminal(Type nonTerminalType)
         {
             AddState(
@@ -87,14 +90,9 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
                 nameof(WorkflowConfigurationData.StartState), startState);
         }
 
-        public IBridgeStateBuilder<TInterface> GetStateBuilder<TInterface>()
-        where TInterface : class, IState
-        {
-            return environment.GetModule<IBridgeStateBuilder<TInterface>>();
-        }
         public void CreateTransition(
             MethodCallExpression transition,
-            Func<bool>? guard = null)
+            Func<object?[], bool>? guard = null)
         {
             var settings = context.GetStoredSettings<Type>();
             settings.Add(context, typeof(TriggerConfigurationData),
@@ -133,12 +131,7 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
                 .Select(kvp=>kvp.Value.Trigger)];
         }
 
-        public MethodCallExpression[] GetStateTransitions(Type stateType)
-        {
-            return [..GetAllTriggers()
-                .Where(m=>m.Object!.Type.Equals(stateType))];
-        }
-        public Func<bool>? GetGuard(MethodCallExpression transition)
+        public Func<object?[], bool>? GetGuard(MethodCallExpression transition)
         {
             var settings = context.GetStoredSettings<Type>();
             return settings.GetSetting<string, TriggerConfigurationData>(
@@ -146,14 +139,9 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
                 GetNameService().CreateName(transition))?.Guard;
         }
 
-        public IBridgeBuilderStateHandler GetBridgeBuilderStateHandler()
-        {
-            return provider.GetRequiredService<IBridgeBuilderStateHandler>();
-        }
-
         public IBridgeBuilderHandler GetBridgeBuilderHandler()
         {
-            return provider.GetRequiredService<IBridgeBuilderHandler>();
+            return buildHandler;
         }
 
         public void SetMaximumSequenceLength(int maximumSequenceLength)
@@ -167,9 +155,9 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         }
 
-        IFSMDiscoverer<TState> IBridgeBuilderContext.GetFSMDiscoverer<TState>()
+        IFSMDiscoverer IBridgeBuilderContext.GetFSMDiscoverer()
         {
-            return provider.GetRequiredService<IFSMDiscoverer<TState>>();
+            return fsmDiscoverer;
         }
 
         public void CreateModule(string moduleName)
@@ -220,6 +208,16 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             return settings.GetSetting<string,StateConfigurationData>(
                 context, typeof(StateConfigurationData),
                 GetNameService().CreateName(stateType)) != null;
+        }
+
+        public IBridgeBuilderTriggerHandler GetBridgeBuilderTriggerHandler()
+        {
+            return triggerBuilderHandler;
+        }
+
+        public ICallbackCoordinatorInternal GetCallbackCoordinatorInternal()
+        {
+            return environment.GetModule<ICallbackCoordinatorInternal>();
         }
     }
 }

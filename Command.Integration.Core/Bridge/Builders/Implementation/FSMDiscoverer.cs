@@ -20,20 +20,22 @@ using Command.Integration.Core.Extensions;
 
 namespace Command.Integration.Core.Bridge.Builders.Implementation
 {
-    internal class FSMDiscoverer<TStart>
-        : IFSMDiscoverer<TStart>
-        where TStart : class, IState
+    internal class FSMDiscoverer
+        : IFSMDiscoverer
     {
-        record StateData(Type StateType, Queue<MethodInfo> Methods, bool IsTerminal=false);
-        public void Discover(IBridgeBuilderContext context, DiscoveryOption option)
+        record StateData(
+            Type StateType, 
+            Queue<MethodInfo> Methods, 
+            bool IsTerminal=false);
+        public void Discover(IBridgeBuilderContext context, DiscoveryOption option, Type startState)
         {
             if(option == DiscoveryOption.None)
             {
-                // we probably never called up with this option
+                // we may never have a case with this option
                 return;
             }
-            Stack<StateData> symbolStack = new([CreateStateData(context, typeof(TStart))]);
-            context.SetStartState(typeof(TStart));
+            Stack<StateData> symbolStack = new([CreateStateData(context, startState)]);
+            context.SetStartState(startState);
             while (symbolStack.Count > 0)
             {
                 var symbol = symbolStack.Pop();

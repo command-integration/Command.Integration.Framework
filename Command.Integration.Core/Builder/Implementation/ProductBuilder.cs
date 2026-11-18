@@ -27,7 +27,9 @@ namespace Command.Integration.Core.Builder.Implementation
     /// <typeparam name="TProduct"></typeparam>
     /// <param name="productFactory"></param>
     /// <param name="configurator"></param>
-    internal class ProductBuilder(IServiceProvider serviceProvider)
+    public class ProductBuilder(
+        IServiceProvider serviceProvider, 
+        IEnvironmentContext environmentContext)
         : IBuilder
     {
 
@@ -41,7 +43,7 @@ namespace Command.Integration.Core.Builder.Implementation
             where TProduct : class, TIProduct,IConfigurable
         {
             // 1. Ask DI directly for the configurator tied to this concrete product type
-            var configurator = serviceProvider.GetRequiredService<IConfigurator<TProduct>>();
+            var configurator = environmentContext.GetModule<IConfigurator<TProduct>>();
 
             return Build<TIProduct, TProduct>(configurator);
         }

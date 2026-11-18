@@ -13,6 +13,8 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core.NameService;
+
 namespace Command.Integration.Core.Context
 {
     public delegate bool TryReadDelegate(object key, out object? data);
@@ -70,5 +72,6 @@ namespace Command.Integration.Core.Context
         void RemoveStorage<TDataKey, TData>();
         bool TryRemove<TDataKey, TData>(TDataKey key, Func<TData, bool> predicate)
             where TDataKey : notnull;
+        void Reset();
     }
 }

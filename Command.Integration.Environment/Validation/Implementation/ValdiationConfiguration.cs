@@ -14,6 +14,7 @@
 //
 
 using Command.Integration.Core;
+using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation;
 
 namespace Command.Integration.Environment.Validation.Implementation
@@ -24,16 +25,17 @@ namespace Command.Integration.Environment.Validation.Implementation
         public IEnumerable<Type> GetConfiguredModules()
         {
             IEnumerable<IModuleValidationRule> rules = context.GetModuleValidationRules();
-            var ruleHandler = context.GetValidationRuleHandler();
+            IValidationWorkflowHandler validationFlowHandler = context.GetValidationWorkflowHandler();
+            var clientBridge = validationFlowHandler.Build(context);
+            IValidationRuleHandler ruleHandler = context.GetValidationRuleHandler();
             foreach (var rule in rules)
             {
                 foreach (var configurationData in rule.Create(context))
                 {
-                    var targetState = ruleHandler.CreateValidationRule(context, configurationData.Method);
+                    var targetState = clientBridge.Start<IValidation>()
+                        .On(configurationData.Method);
                     var validationRule = configurationData.RuleDescriptor(targetState);
-                    ValidationRulesCache.Add(
-                        configurationData.Method,
-                        validationRule);
+                    ValidationRulesCache.Add(configurationData.Method, validationRule);
                 }
             }
             return rules.Select(rule => rule.TargetType);

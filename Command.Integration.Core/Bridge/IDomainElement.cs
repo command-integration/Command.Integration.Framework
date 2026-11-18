@@ -21,8 +21,6 @@ namespace Command.Integration.Core.Bridge
     public interface IDomainElement
     {
         string Name { get; }
-        MethodCallExpression? RoutingMethod { get; }
-        MethodCallExpression EventMethod { get; }
     }
 
     public interface IDomain

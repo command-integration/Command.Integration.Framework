@@ -20,6 +20,11 @@ namespace Command.Integration.Core.Bridge.ClientBridge
     public interface INonTerminalProxyHandler
         : IOperationHandler
     {
-        object Generate(IClientBridgeContext context, Type returnType, IInterceptor interceptor);
+        object GetProxy(IClientBridgeContext context, Type returnType,
+            IClientBridge? clientBridge = null);
+        void RegisterFluentInterfaces(
+            IClientBridgeContext context, 
+            Type[] nonTerminalStates, 
+            IClientBridge clientBridge);
     }
 }

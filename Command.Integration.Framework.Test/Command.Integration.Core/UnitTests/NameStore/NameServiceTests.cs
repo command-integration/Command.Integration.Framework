@@ -36,7 +36,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.
 
         protected override void AddServices(ServiceCollection services)
         {
-            services.AddCoreNameStoreServices();
+            services.AddIntegrationCoreServices();
         }
 
         protected override void ReplaceServices(ServiceCollection services)

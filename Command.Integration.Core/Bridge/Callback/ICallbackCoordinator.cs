@@ -23,9 +23,8 @@ namespace Command.Integration.Core.Bridge.Callback
         void Subscribe<TEvent, TEventDelegate, TListener, TRoutingData>(
             Expression<Func<TEvent, TEventDelegate>> eventMethod,
             Expression<Func<TListener, TEventDelegate>> callbackMethod,
-            TListener? listener,
-            Expression<
-                Func<TEvent, Func<object?[], TRoutingData>>> routingMethod,
+            TListener? listener, 
+            MethodCallExpression routingMethod,
             TRoutingData route)
         where TEvent : class, IDomainElement
         where TListener : class
@@ -51,5 +50,6 @@ namespace Command.Integration.Core.Bridge.Callback
 
         void Unsubscribe(
             MethodCallExpression callbackMethod);
+        void Unsubscribe(object? listener);
     }
 }

@@ -1,4 +1,6 @@
 ﻿using BenchmarkDotNet.Running;
 using Command.Integration.Framework.Benchmarks;
 
-var summary = BenchmarkRunner.Run<PhoneCallPerformanceBenchmarks>();
+BenchmarkSwitcher
+    .FromAssembly(typeof(Program).Assembly)
+    .Run(args);

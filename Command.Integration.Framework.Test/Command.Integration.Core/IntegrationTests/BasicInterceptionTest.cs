@@ -35,7 +35,6 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
 
         protected override void AddServices(ServiceCollection services)
         {
-            services.AddCoreNameStoreServices();
             services.AddCoreDataContextServices();
             services.AddCoreDataStoreServices();
             services.AddCoreProxyServices();

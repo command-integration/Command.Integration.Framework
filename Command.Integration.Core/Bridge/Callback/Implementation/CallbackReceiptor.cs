@@ -148,5 +148,12 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             // events it might have subscribed for
             context.RemoveCallback(callbackMethod);
         }
+
+        public void Unsubscribe(
+            ICallbackCoordinationContext context, 
+            object? listener)
+        {
+            context.RemoveCallbacks(listener);
+        }
     }
 }

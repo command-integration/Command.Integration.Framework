@@ -28,22 +28,17 @@ namespace Command.Integration.Core.Bridge.Builder
         // the input language's set of interfaces (such types are automatically considered to be
         // terminal states.
         IBridgeBuilder CreateModule(string ModuleName);
+
         void Create<TStart>(DiscoveryOption option,
             int maximumSequenceLength = 10)
             where TStart: class,IState;
 
-        IBridgeBuilder Create<TStart>()
-            where TStart : class, IState;
-
-        IBridgeBuilder AddNonTerminal<TInterface>()
-            where TInterface: class, IState;
-        
-        IBridgeBuilder AddTerminalState<TData>();
-        IBridgeBuilder AddTerminalState();
         IBridgeBuilder SetMaximumSequenceLength(int maximumSequenceLength);
+
         IBridgeBuilder Guard(Func<bool> condition);
-        IBridgeStateBuilder<TInterface> ConfigureState<TInterface>()
-            where TInterface : class, IState;
+
         IBridgeTriggerBuilder ConfigureTransition();
+
+        void Build();
     }
 }

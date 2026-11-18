@@ -14,6 +14,7 @@
 //
 
 using Command.Integration.Core.Bridge.Builders;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
 using System.Linq.Expressions;
@@ -23,7 +24,7 @@ namespace Command.Integration.Core.Bridge.Builder
     public interface IBridgeBuilderContext
     {
         IBridgeTriggerBuilder GetTriggerBuilder();
-
+    
         void SetStartState(Type startState);
         
         void AddNonTerminal(Type nonTerminalType);
@@ -36,29 +37,23 @@ namespace Command.Integration.Core.Bridge.Builder
         Type[] GetAllNonTerminalStates();
 
         MethodCallExpression[] GetAllTriggers();
-        
-        MethodCallExpression[] GetStateTransitions(Type stateType);
 
         void CreateGlobalGuard(Func<bool> condition);
        
-        IBridgeStateBuilder<TInterface> GetStateBuilder<TInterface>()
-        where TInterface : class, IState;
-
         INameService GetNameService();
 
         void AddGuard(MethodCallExpression transition, Func<bool> condition);
         
-        Func<bool>? GetGuard(MethodCallExpression transition);
-        
-        IBridgeBuilderStateHandler GetBridgeBuilderStateHandler();
+        Func<object?[], bool>? GetGuard(MethodCallExpression transition);
         IBridgeBuilderHandler GetBridgeBuilderHandler();
         void SetMaximumSequenceLength(int maximumSequenceLength);
-        IFSMDiscoverer<TState> GetFSMDiscoverer<TState>()
-            where TState : class, IState;
-        void CreateTransition(MethodCallExpression transition, Func<bool>? guard = null);
+        IFSMDiscoverer GetFSMDiscoverer();
+        void CreateTransition(MethodCallExpression transition, Func<object[]?, bool>? guard = null);
         void CreateModule(string moduleName);
         void SetMasterState(Type stateType, Type masterType);
         WorkflowConfigurationData GetWorkflowConfigurationData();
         bool ContainsState(Type stateType);
+        IBridgeBuilderTriggerHandler GetBridgeBuilderTriggerHandler();
+        ICallbackCoordinatorInternal GetCallbackCoordinatorInternal();
     }
 }

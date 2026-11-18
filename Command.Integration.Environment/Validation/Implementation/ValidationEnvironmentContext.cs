@@ -88,5 +88,14 @@ namespace Command.Integration.Environment.Validation.Implementation
         {
             return provider.GetRequiredService<IEnumerable<IModuleValidationRule>>();
         }
+
+        public void RemoveClientBridge()
+        {
+            var clientBridge = GetClientBridge();
+            if(clientBridge != null)
+            {
+                context.RemoveStorage<Type, IClientBridge>();
+            }
+        }
     }
 }

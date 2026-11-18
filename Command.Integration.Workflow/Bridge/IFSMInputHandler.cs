@@ -14,11 +14,13 @@
 //
 
 using Command.Integration.Core.DTO;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge
 {
     public interface IFSMInputHandler
     {
-        bool CreateTrigger(IServiceBridgeContext context, FSMInput? fsmInput, out string trigger);
+        bool CreateTrigger(IServiceBridgeContext context, FSMInput? fsmInput, 
+            out MethodCallExpression trigger, out object?[] payload);
     }
 }

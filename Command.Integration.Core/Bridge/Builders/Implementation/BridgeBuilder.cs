@@ -14,7 +14,10 @@
 //
 
 using Command.Integration.Core.Bridge.Builders;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
+using Command.Integration.Core.Utility;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
@@ -37,12 +40,6 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
         IBridgeBuilderContext context)
         : IBridgeBuilder
     {
-        IBridgeStateBuilder<TInterface> IBridgeBuilder.ConfigureState<TInterface>()
-        {
-            var stateBuilder = context.GetStateBuilder<TInterface>();
-            return stateBuilder;
-        }
-
         public IBridgeBuilder Guard(Func<bool> guard)
         {
             IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
@@ -52,39 +49,17 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         void IBridgeBuilder.Create<TStart>(DiscoveryOption option, int maximumSequenceLength)
         {
-            IFSMDiscoverer<TStart> discoverer = context.GetFSMDiscoverer<TStart>();
-            discoverer.Discover(context, option);
+            IFSMDiscoverer discoverer = context.GetFSMDiscoverer();
+            discoverer.Discover(context, option, typeof(TStart));
 
             IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
             handler.SetMaximumSequenceLength(context, maximumSequenceLength);
         }
 
-        IBridgeBuilder IBridgeBuilder.Create<TStart>()
+        public IBridgeTriggerBuilder ConfigureTransition()
         {
-            IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.AddNonTerminal(context, typeof(TStart));
-            return this;
-        }
-
-        IBridgeBuilder IBridgeBuilder.AddNonTerminal<TInterface>()
-        {
-            IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.AddNonTerminal(context, typeof(TInterface));
-            return this;
-        }
-
-        public IBridgeBuilder AddTerminalState<TData>()
-        {
-            IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.AddTerminal(context, typeof(TData));
-            return this;
-        }
-
-        IBridgeBuilder IBridgeBuilder.AddTerminalState()
-        {
-            IBridgeBuilderHandler handler = context.GetBridgeBuilderHandler();
-            handler.AddTerminal(context, typeof(void));
-            return this;
+            var triggerBuilder = context.GetTriggerBuilder();
+            return triggerBuilder;
         }
 
         public IBridgeBuilder SetMaximumSequenceLength(int maximumSequenceLength)
@@ -99,16 +74,22 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             return this;
         }
 
-        public IBridgeTriggerBuilder ConfigureTransition()
-        {
-            var triggerBuilder = context.GetTriggerBuilder();
-            return triggerBuilder;
-        }
-
         public IBridgeBuilder CreateModule(string moduleName)
         {
             context.CreateModule(moduleName);
             return this;
+        }
+
+        public void Build()
+        {
+            var setting = context.GetWorkflowConfigurationData();
+            ICallbackCoordinatorInternal callbackCoordinator =  context.GetCallbackCoordinatorInternal();
+            var nameService = context.GetNameService();
+            var protocolId = nameService.CreateName(setting.StartState, setting.NonTerminalStates);
+            var configurationEvent = new ConfigurationDomain.OnConfigSettingReady();
+            callbackCoordinator.Dispatch(
+                configurationEvent.EventMethod(),
+                [protocolId, setting]);
         }
     }
 }

@@ -29,5 +29,6 @@ namespace Command.Integration.Core.Data
         TData? Consume(string consumer);
         bool HasData(string consumer, out TData? data);
         int Count { get; }
+        void Clear();
     }
 }

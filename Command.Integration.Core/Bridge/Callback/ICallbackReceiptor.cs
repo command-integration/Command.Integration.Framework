@@ -36,5 +36,6 @@ namespace Command.Integration.Core.Bridge.Callback
         void Dispatch(ICallbackCoordinationContext context, 
             MethodCallExpression methodCall,
             object?[] arguments);
+        void Unsubscribe(ICallbackCoordinationContext context, object? listener);
     }
 }

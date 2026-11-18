@@ -14,10 +14,7 @@
 //
 
 
-using Command.Integration.Core;
 using Command.Integration.Core.Exceptions;
-using Command.Integration.Environment.Validation;
-using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
 namespace Command.Integration.Environment.Configuration
@@ -31,10 +28,10 @@ namespace Command.Integration.Environment.Configuration
     {
         private static readonly List<ValidationConfigurationData> _descriptors = [];
         /*
-            typeof(ICallbackCoordinator),
+            * typeof(ICallbackCoordinator),
             typeof(ICallbackCoordinatorInternal),
-            typeof(IClientBridge),
-            typeof(IServiceBridge),
+            ! typeof(IClientBridge),
+            ! typeof(IServiceBridge),
             typeof(IServiceBridgeTerminal),
             typeof(IBuilder),
             typeof(IConfigurable),
@@ -42,9 +39,9 @@ namespace Command.Integration.Environment.Configuration
             typeof(IConfigurator<>),
             typeof(IContext),
             typeof(IDataChannel<>),
-            typeof(IDataStoreService),
+            - typeof(IDataStoreService),
             typeof(IValidationRule),
-            typeof(INameService),
+            - typeof(INameService),
             typeof(IPurposeProxyGenerator)
         ];
         */

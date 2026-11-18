@@ -45,7 +45,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.
         {
             Services.AddCoreDataContextServices();
             Services.AddCoreDataStoreServices();
-            Services.AddCoreNameStoreServices();
+            Services.AddIntegrationCoreServices();
             Services.AddValidationEnvironment();
         }
     }

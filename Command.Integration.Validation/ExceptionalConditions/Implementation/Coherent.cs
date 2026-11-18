@@ -27,9 +27,9 @@ namespace Command.Integration.Validation.ExceptionalConditions.Implementation
         where TException : Exception
     {
         private PredicateArgument Argument { get; set; }
-        public string Message => $" Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
+        public string Message => $"Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
                 $"are inconsistent.";
-        public string NegativeMessage => $" Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
+        public string NegativeMessage => $"Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
                 $"are consistent.";
 
         public void Configure(ConfigurationSetting settings)

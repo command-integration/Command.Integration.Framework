@@ -33,5 +33,6 @@ namespace Command.Integration.Core.Bridge.Callback
 
         CallbackSubscription? GetSubscription(MethodCallExpression eventMethod);
         Delegate? GetCachedDelegate(MethodCallExpression methodCall, object? callbackObject);
+        void RemoveCallbacks(object? listener);
     }
 }

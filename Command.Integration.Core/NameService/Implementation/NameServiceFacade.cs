@@ -81,5 +81,14 @@ namespace Command.Integration.Core.NameService.Implementation
 
             return $"{method.Name}_{methodFingerprintHash[..16]}";
         }
+
+        public string CreateName(Type startState, Type[] nonTerminals)
+        {
+            IEnumerable<string> protocolFingerprint = ((Type[])
+                [startState,..nonTerminals]).Select(t=>t.Namespace!).Order();
+            string protocolFingerprintHash = NameServiceHelpers.GetFingerPrintHash(
+                protocolFingerprint);
+            return $"{startState.Name}_{protocolFingerprintHash[..16]}";
+        }
     }
 }

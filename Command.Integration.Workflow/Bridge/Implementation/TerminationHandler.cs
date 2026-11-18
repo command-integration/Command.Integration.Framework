@@ -13,9 +13,9 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.DTO;
+using Command.Integration.Core.Time;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -66,44 +66,37 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         // we assume the payload passed as the argument in terminal transition
         // is the terminal object constructor argument list
         public FSMOutput CreateTerminalState(
-            IServiceBridgeContext context, string terminalState)
+            IServiceBridgeContext context, Type terminalState)
         {
             var stateInverseMap = context.GetResource<Func<string,Type>>()!;
             object? terminalObject = null;
-            try
+
+            IServiceBridgeTerminal serviceBridgeTerminal = context.GetBridgeTerminal();
+            if (terminalState == typeof(void))
             {
-                var terminalType = stateInverseMap(terminalState);
-                IServiceBridgeTerminal serviceBridgeTerminal = context.GetBridgeTerminal();
-                if (terminalType == typeof(void))
-                {
-                    serviceBridgeTerminal.Build();
-                }
-                else 
-                {
-
-                    // 1. Fetch or compile the closed execution strategy
-                    var compiledBuild = _delegateCache.GetOrAdd((context.GetModuleName(), terminalType), cacheKey =>
-                    {
-                        // Close the method with the runtime variable type
-                        if (cacheKey.Type.IsValueType)
-                        {
-                            var method = _openCreateMethod.MakeGenericMethod(cacheKey.Type);
-                            return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
-                        }
-                        else
-                        {
-                            var method = _openBuildMethod.MakeGenericMethod(cacheKey.Type);
-                            return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
-                        }
-                    });
-
-                    // 3. Invoke instantly from memory cache
-                    terminalObject = compiledBuild(serviceBridgeTerminal);
-                }
+                serviceBridgeTerminal.Build();
             }
-            catch (Exception e)
+            else 
             {
-                terminalObject = e;
+
+                // 1. Fetch or compile the closed execution strategy
+                var compiledBuild = _delegateCache.GetOrAdd((context.GetModuleName(), terminalState), cacheKey =>
+                {
+                    // Close the method with the runtime variable type
+                    if (cacheKey.Type.IsValueType)
+                    {
+                        var method = _openCreateMethod.MakeGenericMethod(cacheKey.Type);
+                        return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
+                    }
+                    else
+                    {
+                        var method = _openBuildMethod.MakeGenericMethod(cacheKey.Type);
+                        return (IServiceBridgeTerminal target) => method.Invoke(target, null)!;
+                    }
+                });
+
+                // 3. Invoke instantly from memory cache
+                terminalObject = compiledBuild(serviceBridgeTerminal);
             }
       
             ICommandClock clock = context.GetCommandClock();

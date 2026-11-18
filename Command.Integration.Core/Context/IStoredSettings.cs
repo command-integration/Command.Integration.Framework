@@ -15,7 +15,11 @@
 
 namespace Command.Integration.Core.Context
 {
+    public interface IStoredSettings 
+    { 
+    }
     public interface IStoredSettings<TDataKey>
+        : IStoredSettings
         where TDataKey : notnull
     {
 

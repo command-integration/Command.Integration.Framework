@@ -34,6 +34,7 @@ using Command.Integration.Core.NameService;
 using Command.Integration.Core.NameService.Implementation;
 using Command.Integration.Core.Proxy;
 using Command.Integration.Core.Proxy.Implementation;
+using Command.Integration.Core.Time;
 using Command.Integration.Core.Time.Implementation;
 using Microsoft.Extensions.DependencyInjection;
 namespace Command.Integration.Core.Extensions
@@ -44,6 +45,8 @@ namespace Command.Integration.Core.Extensions
         {
             services.AddTransient(typeof(IBuilder), typeof(ProductBuilder));
             services.AddSingleton<ICommandClock, CommandClock>();
+            services.AddSingleton(typeof(IDataChannel<>), typeof(DataChannel<>));
+            services.AddSingleton<INameService, NameServiceFacade>();
             return services;
         }
 
@@ -54,24 +57,6 @@ namespace Command.Integration.Core.Extensions
             services.AddTransient(typeof(IStoredSettings<>), typeof(StoredSettings<>));
             return services;
         }
-        //public static IServiceCollection AddCoreMappingService(this IServiceCollection services)
-        //{
-
-        //    services.AddScoped<IRecordMapper, RecordMapper>();
-        //    services.AddScoped<IMappingContext, MappingContext>();
-        //    services.AddScoped<MappingManager>();
-        //    services.AddScoped(typeof(IMappingBuilder<,>), typeof(MappingBuilder<,>));
-        //    services.AddScoped<IMappingManager>(provider =>
-        //    {
-        //        return provider.GetRequiredService<MappingManager>();
-        //    });
-        //    services.AddScoped<IPropertyMap>(provider =>
-        //    {
-        //        return provider.GetRequiredService<MappingManager>();
-        //    });
-
-        //    return services;
-        //}
 
         public static IServiceCollection AddCoreProxyServices(this IServiceCollection services)
         {
@@ -88,47 +73,28 @@ namespace Command.Integration.Core.Extensions
 
         public static IServiceCollection AddCoreDataStoreServices(this IServiceCollection services)
         {
-            services.AddSingleton(typeof(IDataChannel<>), typeof(DataChannel<>));
             services.AddSingleton<IDataStoreContext, DataStoreContext>();
             services.AddSingleton<IDataStoreService, DataStoreService>();
             services.AddTransient<IMethodDataTypeGenerator,MethodDataTypeGenerator>();
             services.AddTransient<IDataTypeFactoryFinder, MappableTypeFinder>();
             return services;
         }
-        public static IServiceCollection AddCoreNameStoreServices(this IServiceCollection services)
+
+        public static IServiceCollection AddCoreBridgeBuilderServices(this IServiceCollection services)
         {
-            services.AddSingleton<INameService,NameServiceFacade>();
+            services.AddTransient<IBridgeBuilder, BridgeBuilder>();
+            services.AddTransient<IBridgeBuilderContext,BridgeBuilderContext>();
+            services.AddTransient<IBridgeBuilderHandler, BridgeBuilderHandler>();
+            services.AddTransient<IBridgeBuilderTriggerHandler, BridgeBuilderTriggerHandler>();
+            services.AddTransient(typeof(IFSMDiscoverer), typeof(FSMDiscoverer));
             return services;
         }
 
         public static IServiceCollection AddCoreBridgeServices(this IServiceCollection services)
         {
-            services.AddSingleton<IBridgeBuilder, BridgeBuilder>();
-            services.AddSingleton<IBridgeBuilderContext,BridgeBuilderContext>();
-            services.AddTransient<IBridgeBuilderHandler, BridgeBuilderHandler>();
-            services.AddTransient<IBridgeBuilderStateHandler, BridgeBuilderStateHandler>();
-            services.AddTransient<IBridgeBuilderTriggerHandler, BridgeBuilderTriggerHandler>();
-            services.AddTransient(typeof(IFSMDiscoverer<>), typeof(FSMDiscoverer<>));
-            services.AddTransient(typeof(IBridgeStateBuilder<>), typeof(BridgeStateBuilder<>));
-            services.AddTransient<IBridgeTriggerBuilder,BridgeTriggerBuilder>();
-            services.AddTransient<ClientBridgeConfigurator>();
-            services.AddTransient(typeof(IConfigurator<ClientBridge>), sp => {
-                var context = sp.GetRequiredService<IBridgeBuilderContext>();
-                var configurator = sp.GetRequiredService<ClientBridgeConfigurator>();
-                ((IConfigurationContext)configurator).SetConfigurationContext(context);
-                return configurator;
-            });
-            services.AddTransient(typeof(IClientBridge), sp =>
-                {
-                    var clientBridgeBuilder = sp.GetRequiredService<IBuilder>();
-                    return clientBridgeBuilder.Build<IClientBridge, ClientBridge>();
-                });
-            services.AddSingleton<IClientBridgeContext, ClientBridgeContext>();
-            services.AddTransient<IStartInputSequenceHandler, StartInputSequenceHandler>();
+            services.AddTransient<IClientBridgeContext, ClientBridgeContext>();
             services.AddTransient<IInputSequenceHandler, InputSequenceHandler>();
-            services.AddTransient<ClientBridgeInterceptor>();
             services.AddTransient<ICaptureTransitionHandler, CaptureTransitionHandler>();
-            services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
             services.AddTransient<ITerminalInputHandler, TerminalInputHandler>();
 
             return services;
@@ -137,11 +103,9 @@ namespace Command.Integration.Core.Extensions
         public static IServiceCollection AddCoreCallbackCoordinationServices(
              this IServiceCollection services)
         {
-            services.AddSingleton<CallbackCoordinator>();
-            services.AddSingleton(typeof(ICallbackCoordinator), sp =>
-                sp.GetRequiredService<CallbackCoordinator>());
-            services.AddSingleton(typeof(ICallbackCoordinatorInternal), sp =>
-                sp.GetRequiredService<CallbackCoordinator>());
+            services.AddSingleton<ICallbackCoordinator,CallbackCoordinator>();
+            services.AddSingleton(
+                sp => (ICallbackCoordinatorInternal)sp.GetRequiredService<ICallbackCoordinator>());
             services.AddSingleton<
                 ICallbackCoordinationContext, CallbackCoordinationContext>();
             services.AddTransient<ICallbackReceptor,CallbackReceptor>();

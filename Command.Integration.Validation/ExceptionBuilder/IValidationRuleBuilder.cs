@@ -37,5 +37,6 @@ namespace Command.Integration.Validation.ExceptionBuilder
         void OnThrowWhen(Type openImplementationType);
         void OnThrowWhen(Type exception, string parameterName, string conditionId);
         void OnThrowWhen(string parameterName, string conditionId);
+        void Subscribe();
     }
 }

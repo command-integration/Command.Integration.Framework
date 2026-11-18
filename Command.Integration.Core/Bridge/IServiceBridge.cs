@@ -50,6 +50,8 @@ namespace Command.Integration.Core.Bridge
     public interface IServiceBridge
         : IModule
     {
+        string CurrentProtocol { get;}
+
         FSMOutput Process(IDataChannel<FSMInput> channel);
     } 
 }

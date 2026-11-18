@@ -33,8 +33,8 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
 
         protected override void AddServices(ServiceCollection services)
         {
+            services.AddIntegrationCoreServices();
             services.AddCoreDataContextServices();
-            services.AddCoreNameStoreServices();
             services.AddCoreDataStoreServices();
             services.AddCoreProxyServices();
             services.AddValidationEnvironment();

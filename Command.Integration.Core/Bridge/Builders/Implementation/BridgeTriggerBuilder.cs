@@ -24,7 +24,8 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
             MethodCallExpression methodCall, 
             Func<bool> guard)
         {
-            context.AddGuard(methodCall, guard);
+            IBridgeBuilderTriggerHandler handler = context.GetBridgeBuilderTriggerHandler();
+            handler.If(context, methodCall, guard);
             return this;
         }
     }

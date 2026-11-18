@@ -7,6 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Bridge\EventBase\**" />
+    <EmbeddedResource Remove="Bridge\EventBase\**" />
+    <None Remove="Bridge\EventBase\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Bridge\Implementation\WorkflowDomain.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="9.0.2" />
     <PackageReference Include="Stateless" Version="5.20.1" />
@@ -14,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Command.Integration.Core\Command.Integration.Core.csproj" />
+    <ProjectReference Include="..\Command.Integration.StateMachine\Command.Integration.StateMachine.csproj" />
   </ItemGroup>
 
   <ItemGroup>

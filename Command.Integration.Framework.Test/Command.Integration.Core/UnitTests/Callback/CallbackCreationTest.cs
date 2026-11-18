@@ -36,7 +36,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.
         public CallbackCreationTestFixture()
         {
             Services.AddCoreDataContextServices();
-            Services.AddCoreNameStoreServices();
+            Services.AddIntegrationCoreServices();
             Services.AddCoreCallbackCoordinationServices();
             Services.AddCoreBridgeServices();
             Services.AddWorkflowServices();

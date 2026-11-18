@@ -14,11 +14,14 @@
 //
 
 using Command.Integration.Core;
+using Command.Integration.Core.Bridge;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.Environment.Validation;
 using Command.Integration.Environment.Validation.Implementation;
 using Microsoft.Extensions.DependencyInjection;
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 
 namespace Command.Integration.Environment.Extensions
@@ -29,20 +32,21 @@ namespace Command.Integration.Environment.Extensions
             this IServiceCollection services)
         {
             services.AddTransient<IValidationConfiguration, Validation.Implementation.ValidationConfiguration>();
-            services.AddSingleton<IValidationEnvironmentContext, ValidationEnvironmentContext>();
-            services.AddSingleton<IEnvironmentContext, EnvironmentContext>();
+            services.AddTransient<IValidationEnvironmentContext, ValidationEnvironmentContext>();
             services.AddTransient<IValidationRuleHandler, ValidationRuleHandler>();
             services.AddTransient<IValidationWorkflowHandler, ValidationWorkflowHandler>();
             services.AddTransient<IEnvironmentHandler, EnvironmentHandler>();
             services.AddSingleton<IEnvironmentConfiguration, EnvironmentConfiguration>();
             services.AddSingleton<IEnvironmentConfigurationContext, EnvironmentConfigurationContext>();
             services.AddTransient<IConfigureValidationHandler, ConfigureValidationHandler>();
-            services.AddTransient<IEnumerable<IModuleValidationRule>>(
-                _ => FindValidationRules());
+            services.AddTransient(
+                sp => FindValidationRules(sp));
+            services.AddKeyedTransient<IServiceBridgeTerminal, PhoneCallTerminal>("PhoneCall");
             return services;
         }
 
-        public static IEnumerable<IModuleValidationRule> FindValidationRules()
+        public static IEnumerable<IModuleValidationRule> FindValidationRules(
+            IServiceProvider provider)
         {
             // get services marked with IModule from all application assemblies
             var assemblies = AppDomain.CurrentDomain.GetAssemblies();
@@ -51,7 +55,7 @@ namespace Command.Integration.Environment.Extensions
             var moduleValidationRules = assemblies.SelectMany(a => a.GetTypes()
                 .Where(t => !t.IsInterface && !t.IsAbstract && 
                     typeof(IModuleValidationRule).IsAssignableFrom(t))
-                .Select(t=>(IModuleValidationRule)Activator.CreateInstance(t)!));
+                .Select(t=>(IModuleValidationRule)ActivatorUtilities.CreateInstance(provider, t)!));
 
             var moduleValidationRuleNames = moduleValidationRules
                 .Select(r => r.GetType().Name).Order();

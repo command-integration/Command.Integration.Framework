@@ -18,6 +18,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.DTO
 {
     public record ClientBridgeConfiguration(
+        string ModuleName,
         Type[] TerminalStates,
         Type[] NonTerminalStates,
         Type StartState,

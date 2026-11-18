@@ -13,7 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Workflow.Bridge.Implementation;
 using System.Linq.Expressions;
@@ -40,12 +39,12 @@ namespace Command.Integration.Workflow.Bridge.EventBase
             var currentTransition = Context.GetCurrentTransition();
             var triggerMapInverse = Context.GetResource<Func<string, MethodCallExpression>>();
             var stateMapInverse = bridgeContext.GetResource<Func<string, Type>>()!;
-            var currentMethodCall = triggerMapInverse(currentTransition);
+            var currentMethodCall = triggerMapInverse!(currentTransition);
             var stateToEnter = currentMethodCall.Method.ReturnType;
-            var stateToExcit = currentMethodCall.Object!.Type;
+            var stateToExit = currentMethodCall.Object!.Type;
             var state = (this is WorkflowDomain.OnEntry) 
                 ? stateToEnter
-                : stateToExcit;
+                : stateToExit;
 
             //  dispatch
             callbackCoordinator.Dispatch(

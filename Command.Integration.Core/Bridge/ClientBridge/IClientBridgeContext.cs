@@ -13,46 +13,39 @@
 // limitations under the License.
 //
 
-using Castle.DynamicProxy;
-using Command.Integration.Core.Bridge.ClientBridge.Implementation;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
+using Command.Integration.Core.Time;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IClientBridgeContext
     {
-        ClientBridgeInterceptor GetBridgeInterceptor();
         ICommandClock GetCommandClock();
-        IDataStoreService GetDataStoreService();
         IServiceBridge GetServiceBridge();
         IInputSequenceHandler GetInputSequenceHandler();
         INameService GetNameService();
         INonTerminalProxyHandler GetNonTerminalProxyHandler();
-        ProxyGenerator GetProxyGenerator();
-        IStartInputSequenceHandler GetStartInputSequenceHandler();
         ITerminalInputHandler GetTerminalInputHandler();
-        IDataChannel<TData> GetChannel<TData>();
-        void CreateStateMap(Func<Type, string> stateMap, Func<string, Type> stateInverseMap);
-        void CreateTransitionMap(Func<MethodCallExpression, string> transitionMap, Func<string, MethodCallExpression> transitionInverseMap);
-        //void SetSequenceCompleted(bool v);
         void SetMaximumLength(int maximumSequenceLength);
         void SetStartState(Type startState);
         void SetStateTransitions(Dictionary<string, MethodCallExpression[]> stateTransitionsLookup);
         Type GetStartState();
         void SetCurrentState(Type state);
         Type GetCurrentState();
-        Func<Type, string> GetStateMap();
-        Dictionary<string, MethodCallExpression[]> GetStateTransitions();
         void SetConfigurationSetting(ClientBridgeConfiguration data);
         ClientBridgeConfiguration GetConfigurationSetting();
         int GetMaximumSequenceLength();
-        Func<MethodCallExpression, string> GetTransitionMap();
         void SetCurrentTransition(MethodCallExpression currentTransition);
         MethodCallExpression GetCurrentTransition();
         ICaptureTransitionHandler GetCaptureTransitionHandler();
-        Func<string,MethodCallExpression> GetTransitionInverseMap();
+        object? GetProxy(Type returnType);
+        void AddProxy(Type stateType, object proxy);
+        void RemoveAllProxies();
+        IDataChannel<FSMInput> GetChannel();
+        string GetProtocol();
     }
 }

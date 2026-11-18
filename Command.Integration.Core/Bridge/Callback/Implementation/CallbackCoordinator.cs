@@ -18,7 +18,7 @@ using Command.Integration.Core.Extensions;
 
 namespace Command.Integration.Core.Bridge.Callback.Implementation
 {
-    internal class CallbackCoordinator(
+    public class CallbackCoordinator(
         ICallbackCoordinationContext context)
         : ICallbackCoordinator, ICallbackCoordinatorInternal
     {
@@ -26,8 +26,7 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             Expression<Func<TEvent, TEventDelegate>> eventMethod,
             Expression<Func<TListener, TEventDelegate>> callbackMethod,
             TListener? listener,
-            Expression<
-                Func<TEvent, Func<object?[], TRoutingData>>> routingMethod,
+            MethodCallExpression routingMethod,
             TRoutingData route)
         where TEvent : class, IDomainElement
         where TListener : class
@@ -39,7 +38,7 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
                 context, eventMethod.SelectMethodExpression(), 
                 callbackMethod.SelectMethodExpression(), 
                 listener,
-                routingMethod.SelectMethodExpression(), route);
+                routingMethod, route);
         }
 
         public void Subscribe<TEvent, TState, TTransition, TListener, TCallbackDelegate>(
@@ -91,6 +90,12 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
         {
             ICallbackReceptor handler = context.GetCallbackReceptor();
             handler.Dispatch(context, methodCall, arguments);
+        }
+
+        public void Unsubscribe(object? listener)
+        {
+            var receptor = context.GetCallbackReceptor();
+            receptor.Unsubscribe(context, listener);
         }
     }
 }

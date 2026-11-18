@@ -16,16 +16,16 @@
 using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 using System.Reflection.Emit;
 
 namespace Command.Integration.Core.Data.Implementation
 {
     internal class DataStoreContext(
-        IServiceProvider serviceProvider,
-         IContext context,
-         IEnvironmentContext environment) 
+        IMethodDataTypeGenerator typeGenerator,
+        IDataTypeFactoryFinder dataFactoryFinder,
+        IContext context,
+        IEnvironmentContext environment) 
         : IDataStoreContext
     {
         private const string INTERCEPTION_RECORDS = "InterceptionArgumentsRecords";
@@ -50,18 +50,18 @@ namespace Command.Integration.Core.Data.Implementation
 
         public IMethodDataTypeGenerator GetDataTypeGenerator()
         {
-            return serviceProvider.GetRequiredService<IMethodDataTypeGenerator>();
+            return typeGenerator;
         }
 
         public IDataTypeFactoryFinder GetDataTypeFactoryFinder()
         {
-            return serviceProvider.GetRequiredService<IDataTypeFactoryFinder>();
+            return dataFactoryFinder;
         }
 
         public bool HasMap(MethodInfo method, 
             out MethodToDataFactoryMapping? dataFactoryMapping)
         {
-            var nameService = serviceProvider.GetRequiredService<INameService>();
+            var nameService = environment.GetModule<INameService>();
             var dataTypeName = nameService.CreateArgumentPermutationClassName(method);
             var settings = context.GetStoredSettings<Type>();
             dataFactoryMapping = settings

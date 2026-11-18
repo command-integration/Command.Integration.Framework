@@ -51,6 +51,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             // create client configuration settings
             ClientBridgeConfiguration clientConfiguration =
                 new(
+                    workflowConfigurationData.ModuleName,
                     workflowConfigurationData.TerminalStates, 
                     workflowConfigurationData.NonTerminalStates,
                     workflowConfigurationData.StartState,

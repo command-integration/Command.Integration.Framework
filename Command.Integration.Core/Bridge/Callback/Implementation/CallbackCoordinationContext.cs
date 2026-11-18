@@ -16,7 +16,6 @@
 using Command.Integration.Core.Context;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -24,10 +23,10 @@ using System.Reflection;
 namespace Command.Integration.Core.Bridge.Callback.Implementation
 {
     internal class CallbackCoordinationContext(
-        IServiceProvider provider,
         IContext context,
-        IEnvironmentContext environment)
-        : ICallbackCoordinationContext
+        ICallbackReceptor receptor,
+        IEnvironmentContext environmentContext
+    ): ICallbackCoordinationContext
     {
         public void AddSubscription(CallbackSubscription subscription)
         {
@@ -41,7 +40,7 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
 
         public ICallbackReceptor GetCallbackReceptor()
         {
-            return provider.GetRequiredService<ICallbackReceptor>();
+            return receptor;
         }
 
         public CallbackSubscription? GetSubscription(MethodCallExpression eventMethod)
@@ -55,7 +54,7 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
 
         public INameService GetNameService()
         {
-            return environment.GetModule<INameService>();
+            return environmentContext.GetModule<INameService>();
         }
 
         public void RemoveCallback(MethodCallExpression callbackMethod)
@@ -71,6 +70,25 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             foreach(var subscription in subscriptions)
             {
                 subscription.Callbacks.RemoveAll(cb=>cb.CallbackMethod.Equals(callbackMethod));
+                SetSubscription(subscription);
+            }
+        }
+
+        public void RemoveCallbacks(object? listener)
+        {
+            // fetch all subscriptions to remove all callbacks from the listener object
+            var settings = context.GetStoredSettings<Type>();
+            CallbackSubscription[] subscriptions = [..settings
+                .GetAllSettings<string, CallbackSubscription>(context,
+                t => t.Equals(typeof(CallbackSubscription)))
+                .Select(s => s.Value)];
+            for(int i = 0; i< subscriptions.Length; i++)
+            {
+                var subscription = subscriptions[i];
+                subscription.Callbacks.RemoveAll(cb =>
+                    (cb.CallbackObject == null && listener == null)
+                    || cb.CallbackObject != null && cb.CallbackObject.Equals(listener));
+                SetSubscription(subscription);
             }
         }
 
@@ -107,12 +125,25 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
                 {
                     Expression routingObjectExpression = Expression.Convert(
                         callbackObjectParameter, method.DeclaringType!);
-                    var innerLambdaBody = Expression.Call(
-                        routingObjectExpression, method, payloadInputParameter);
-                    var innerLambda = Expression.Lambda<Func<object?[],object>> (
-                        innerLambdaBody, payloadInputParameter);
-
-                    var invocationExpression = Expression.Invoke(innerLambda, payloadInputParameter);
+                    InvocationExpression invocationExpression;
+                    // if routing method has no parameter, then Lambda expression
+                    // should have no parameter
+                    if (method.GetParameters().Length == 0)
+                    {
+                        var innerLambdaBody = Expression.Call(
+                            routingObjectExpression, method);
+                        var innerLambda = Expression.Lambda<Func<object>>(
+                            innerLambdaBody);
+                        invocationExpression = Expression.Invoke(innerLambda);
+                    }
+                    else
+                    {
+                        var innerLambdaBody = Expression.Call(
+                            routingObjectExpression, method, payloadInputParameter);
+                        var innerLambda = Expression.Lambda<Func<object[], object>>(
+                            innerLambdaBody, payloadInputParameter);
+                        invocationExpression = Expression.Invoke(innerLambda, payloadInputParameter);
+                    }
                     LambdaExpression lambda = Expression.Lambda<Func<object, object?[], object>>(
                         Expression.Convert(invocationExpression, typeof(object)),
                         callbackObjectParameter, payloadInputParameter);
@@ -167,6 +198,5 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             // return the cached delegate
             return @delegate;
         }
-
     }
 }

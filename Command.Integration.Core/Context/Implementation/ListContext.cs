@@ -62,7 +62,8 @@ namespace Command.Integration.Core.Context.Implementation
     // Higher level providers define more complex operations to serve, parties with specific
     // arrangements (see the BridgeBuilderContext for example 
         
-    internal class ListContext(IServiceProvider provider)
+    internal class ListContext(
+        IEnvironmentContext environmentContext)
         : IContext
     {
         // the actual stores
@@ -190,7 +191,7 @@ namespace Command.Integration.Core.Context.Implementation
 
         public IStoredSettings<TDataKey> GetStoredSettings<TDataKey>() where TDataKey : notnull
         {
-            return provider.GetRequiredService<IStoredSettings<TDataKey>>();
+            return environmentContext.GetModule<IStoredSettings<TDataKey>>();
         }
 
         public void RemoveStorage<TDataKey, TData>()
@@ -225,6 +226,12 @@ namespace Command.Integration.Core.Context.Implementation
                 _stores.Remove(typeof(TData));
             }
             return true;
+        }
+
+        public void Reset()
+        {
+            _stores.Clear();
+
         }
     }
 }

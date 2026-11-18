@@ -13,19 +13,21 @@
 // limitations under the License.
 //
 
+using System.Linq.Expressions;
+
 namespace Command.Integration.Core.DTO
 {
-    public record FSMInput (
+    public record FSMInput(
         DateTime Timestamp,
-        string State,
-        string Transition,
-        object? Payload
+        Type State,
+        MethodCallExpression Transition,
+        object?[] Payload
     );
 
     public record FSMOutput(
         DateTime Timestamp,
-        string State,
-        string Transition,
-        object? Payload,
+        Type State,
+        MethodCallExpression Transition,
+        object?[] Payload,
         object? Terminal);
 }

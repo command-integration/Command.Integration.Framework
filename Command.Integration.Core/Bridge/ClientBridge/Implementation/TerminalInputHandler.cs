@@ -13,8 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Data;
-using Command.Integration.Core.DTO;
 using System.Reflection;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
@@ -36,11 +34,9 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             //  For the  moment we attempt to create an instance using activator
 
             var serviceBridge = context.GetServiceBridge();
-            IDataStoreService dataService = context.GetDataStoreService();
-            var channel = dataService.GetChannel<FSMInput>();
-            var transitionInverseMap = context.GetTransitionInverseMap();
+            var channel = context.GetChannel();
             var fsmOutput = serviceBridge.Process(channel!);
-            var methodCall = transitionInverseMap(fsmOutput.Transition);
+            var methodCall = fsmOutput.Transition;
             // see if the serviceBridge has identified an error in the input sequence
             // (syntax error in the underlying FSM;
             if(fsmOutput.Terminal is not null
@@ -50,7 +46,6 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             {
                 throw ex;
             }
-
             return fsmOutput.Terminal;
         }
     }

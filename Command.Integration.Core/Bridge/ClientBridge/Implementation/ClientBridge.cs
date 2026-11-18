@@ -13,13 +13,9 @@
 // limitations under the License.
 //
 
-using Castle.DynamicProxy;
 using Command.Integration.Core.Builder;
-using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Command.Integration.Core.Utility;
-using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
@@ -45,61 +41,32 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
     public class ClientBridge(IClientBridgeContext context)
         : IClientBridge, IConfigurable
     {
-        private IInterceptor? _clientBridgeInterceptor;
+        public string Protocol => context.GetProtocol();
 
-        public virtual void Configure(ConfigurationSetting configSetting)
+        public void Configure(ConfigurationSetting configSetting)
         {
-            _clientBridgeInterceptor = new ClientBridgeInterceptor(this);
             
             // 1.   Extracting the client bridge configuration data, passed
             //      from this bridges builder
             var data = (ClientBridgeConfiguration)configSetting;
             context.SetConfigurationSetting(data);
 
-            // 2.   Create the necessary method to data factory to prepare for
-            //      interception of calls
-            IDataStoreService dataService = context.GetDataStoreService();
-            foreach (var methodCall in data.Transitions)
-            {
-                dataService.ConfigureMethodCall(methodCall.Method);
-            }
+            // 2.   Register non-terminal state interfaces with NonTerminalProxyHandler
+            //      to prepare the proxies required for this fluent interface system
+            var proxyHandler = context.GetNonTerminalProxyHandler();
+            proxyHandler.RegisterFluentInterfaces(context, data.NonTerminalStates, this);
 
-            // 3.   Create a map of the non-terminal state interfaces
+            // 4.   Create a map of the non-terminal state interfaces
             INameService nameService = context.GetNameService();
             var stateMappingTuple = data.NonTerminalStates.Select(state =>
             {
                 var stateName = nameService.CreateName(state);
                 return KeyValuePair.Create(state, stateName);
             });
-            Func<Type,string> stateMap = BridgeHelpers.CreateMapper(
-                stateMappingTuple.ToDictionary(kvp=>kvp.Key, kvp=>kvp.Value));
-            Func<string,Type> stateInverseMap = BridgeHelpers.CreateMapper(
-                stateMappingTuple.ToDictionary(kvp=>kvp.Value, kvp=>kvp.Key));
-            context.CreateStateMap(stateMap, stateInverseMap);
             context.SetMaximumLength(data.MaximumSequenceLength);
             context.SetStartState(data.StartState);
-
-            // 4. create a helpful map to avoid repeated access to name service
-            var transitionMappingTuple = data.Transitions.Select(
-                transition => KeyValuePair.Create(
-                    transition, nameService.CreateName(transition)));
-            Func<MethodCallExpression, string> transitionMap = BridgeHelpers.CreateMapper(
-                transitionMappingTuple.ToDictionary(kvp => kvp.Key, kvp => kvp.Value));
-            Func<string,MethodCallExpression> transitionInverseMap = BridgeHelpers
-                .CreateMapper(transitionMappingTuple.ToDictionary(kvp=>kvp.Value,kvp=>kvp.Key));
-            context.CreateTransitionMap(transitionMap, transitionInverseMap);
-            
-            // 6. Create a map of the non-terminal state transitions
-            context.SetStateTransitions(
-                data.NonTerminalStates.Select(state =>
-                {
-                    MethodCallExpression[] stateTransitions = [..data.Transitions
-                        .Where(transition => transition.Method.DeclaringType == state
-                            || transition.Object!.Type == state)];
-                    return KeyValuePair.Create(
-                        stateMap(state), stateTransitions);
-                }).ToDictionary());
         }
+
         TStartState IClientBridge.Start<TStartState>()
         {
             //ErrorManagementExtension.Create()
@@ -112,8 +79,15 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             //    .Throw<InvalidOperationException>();
 
             context.SetCurrentState(context.GetStartState());
-            IStartInputSequenceHandler handler = context.GetStartInputSequenceHandler();
-            return handler.Start<TStartState>(context, _clientBridgeInterceptor!);
+
+            //  use proxy handler to acquire proxy
+            var proxyHandler = context.GetNonTerminalProxyHandler();
+            var proxy = proxyHandler.GetProxy(context, typeof(TStartState));
+            if(proxy == null)
+            {
+                throw new InvalidOperationException($"Start: proxy to {typeof(TStartState)} is not registered.");
+            }
+            return (TStartState)proxyHandler.GetProxy(context,typeof(TStartState));
         }
 
         object? IClientBridge.CaptureTransition(MethodInfo method, object?[] arguments)
@@ -135,54 +109,69 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             //    .Throw<InvalidOperationException>();
 
             //  1.  conduct change on context 
-            ICaptureTransitionHandler transitionHandler = context.GetCaptureTransitionHandler();
-            transitionHandler.HandleTransition(context, method, arguments);
-
-            //  2.  register the call to the input sequence
-            var inputSequenceHandler = context.GetInputSequenceHandler();
-            inputSequenceHandler.HandleInput(context, method, arguments);
-
-            //  3 evaluate input sequence to determine if this should be the last
-            //  call of the input sequence
-            IInputSequenceHandler handler = context.GetInputSequenceHandler();
-            bool sequenceCompleted = handler.DetermineIfLastState(context);
-            ClientBridgeConfiguration data = context.GetConfigurationSetting();
-
-            //  4. Determine if the sequence continues and create a proxy to return to
-            //  the client to move to the next call in the sequence
-            if (!sequenceCompleted 
-                && data.NonTerminalStates.Contains(method.ReturnType))
+            try
             {
-                //  4.1 change the current state in accordance with the transition;
-                context.SetCurrentState(method.ReturnType);
+                ICaptureTransitionHandler transitionHandler = context.GetCaptureTransitionHandler();
+                transitionHandler.HandleTransition(context, method, arguments);
 
-                //  4.2 get a proxy for the next interface 
-                INonTerminalProxyHandler proxyHandler = context.GetNonTerminalProxyHandler();
-                var newInterfaceProxy = proxyHandler.Generate(
-                    context,method.ReturnType,_clientBridgeInterceptor!);
+                //  2.  register the call to the input sequence
+                var inputSequenceHandler = context.GetInputSequenceHandler();
+                inputSequenceHandler.HandleInput(context, method, arguments);
 
-                //  4.3  return the next interface proxy
-                return newInterfaceProxy;
+                //  3 evaluate input sequence to determine if this should be the last
+                //  call of the input sequence
+                IInputSequenceHandler handler = context.GetInputSequenceHandler();
+                bool sequenceCompleted = handler.DetermineIfLastState(context);
+                ClientBridgeConfiguration data = context.GetConfigurationSetting();
+
+                //  4. Determine if the sequence continues and create a proxy to return to
+                //  the client to move to the next call in the sequence
+                if (!sequenceCompleted
+                    && data.NonTerminalStates.Contains(method.ReturnType))
+                {
+                    //  4.1 change the current state in accordance with the transition;
+                    context.SetCurrentState(method.ReturnType);
+
+                    //  4.2 get a proxy for the next interface 
+                    INonTerminalProxyHandler proxyHandler = context.GetNonTerminalProxyHandler();
+                    return proxyHandler.GetProxy(context, method.ReturnType, this);
+                }
+                else
+                {
+                    //  5.  This is a terminal state which requires an output
+                    //      register the non-terminal to input sequence, complete the sequence
+                    //      do whatever is needed to acquire the expected output
+                    // get the appropriate handler to handle terminal input and create an output
+                    ITerminalInputHandler terminalHandler = context.GetTerminalInputHandler();
+                    var terminalOutput = terminalHandler.Handle(context, method, arguments);
+                    return terminalOutput;
+                }
             }
-            else
+            catch (Exception ex)
             {
-                //  5.  This is a terminal state which requires an output
-                //      register the non-terminal to input sequence, complete the sequence
-                //      do whatever is needed to acquire the expected output
-                // get the appropriate handler to handle terminal input and create an output
-                ITerminalInputHandler terminalHandler = context.GetTerminalInputHandler();
-                var terminalOutput = terminalHandler.Handle(context, method, arguments);
-                return terminalOutput;
+                Console.WriteLine($"CaptureTransition: {ex.Message}{Environment.NewLine}" +
+                    $"{ex.StackTrace}");
+                throw;
             }
         }
 
-        public void CaptureTerminalTransition(MethodInfo method, object?[] arguments)
+        public object? CaptureTerminalTransition(MethodInfo method, object?[] arguments)
         {
-            var inputSequenceHandler = context.GetInputSequenceHandler();
-            inputSequenceHandler.HandleInput(context, method, arguments);
+            ICaptureTransitionHandler transitionHandler = context.GetCaptureTransitionHandler();
+            transitionHandler.HandleTransition(context, method, arguments);
+            try
+            {
+                var inputSequenceHandler = context.GetInputSequenceHandler();
+                inputSequenceHandler.HandleInput(context, method, arguments);
 
-            ITerminalInputHandler terminalHandler = context.GetTerminalInputHandler();
-            terminalHandler.Handle(context, method, arguments);
+                ITerminalInputHandler terminalHandler = context.GetTerminalInputHandler();
+                return terminalHandler.Handle(context, method, arguments);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"CaptureTransition: {ex.Message}");
+                throw;
+            }
         }
     }
 }

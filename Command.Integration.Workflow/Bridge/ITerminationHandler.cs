@@ -20,7 +20,7 @@ namespace Command.Integration.Workflow.Bridge
     public interface ITerminationHandler
     {
         FSMOutput CreateTerminalState(
-            IServiceBridgeContext context, string state);
+            IServiceBridgeContext context, Type state);
         FSMOutput CreateInvalidSequenceTerminal(
             IServiceBridgeContext context,
             FSMInput input);

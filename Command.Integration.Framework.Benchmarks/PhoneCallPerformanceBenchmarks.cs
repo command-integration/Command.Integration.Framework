@@ -14,7 +14,7 @@
 //
 
 using BenchmarkDotNet.Attributes;
-using Command.Integration.Framework.Testing.Shared.PhoneCallMediation;
+using Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown;
 using Command.Integration.Framework.Testing.Shared.TestFixtures;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,24 +23,19 @@ namespace Command.Integration.Framework.Benchmarks
     [MemoryDiagnoser]
     public class PhoneCallPerformanceBenchmarks
     {
-        private SharedWorkflowFixture _benchmarkFixture;
-        private ServiceProvider _benchmarkProvider;
         private PhoneCallMediationScenario _scenario;
 
         [GlobalSetup]
         public void Setup()
         {
-            _benchmarkFixture = new SharedWorkflowFixture();
-            _benchmarkProvider = _benchmarkFixture.Services.BuildServiceProvider();
             _scenario = new PhoneCallMediationScenario();
-            _scenario.Initialize(_benchmarkProvider);
+            _scenario.Initialize();
         }
 
         [GlobalCleanup]
         public void Cleanup()
         {
-            _benchmarkProvider.Dispose();
-            _benchmarkFixture.Dispose();
+            _scenario!.Dispose();
         }
 
         [Benchmark]

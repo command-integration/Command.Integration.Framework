@@ -13,50 +13,48 @@
 // limitations under the License.
 //
 
-using Castle.DynamicProxy;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Microsoft.Extensions.DependencyInjection;
+using Command.Integration.Core.Time;
+using Command.Integration.Core.Utility;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 {
     internal class ClientBridgeContext(
-        IServiceProvider provider,
         IContext context,
+        IInputSequenceHandler sequenceHandler,
+        INonTerminalProxyHandler proxyHandler,
+        ICaptureTransitionHandler captureTransitionHandler,
+        ITerminalInputHandler terminalHandler,
         IEnvironmentContext environment)
-        : IClientBridgeContext
+        : IClientBridgeContext, IDisposable
     {
-        private readonly ProxyGenerator _proxyGenerator = new();
         private const string CURRENT_TRANSITION = "CurrentTransition";
         private const string CURRENT_STATE = "CurrentState";
         private const string SEQUENCE_COMPLETED = "SequenceCompleted";
 
-        public ClientBridgeInterceptor GetBridgeInterceptor()
-        {
-            return provider.GetRequiredService<ClientBridgeInterceptor>();
-        }
-
         public ICommandClock GetCommandClock()
         {
-            return provider.GetRequiredService<ICommandClock>();
-        }
-
-        public IDataStoreService GetDataStoreService()
-        {
-            return environment.GetModule<IDataStoreService>();
+            return environment.GetModule<ICommandClock>();
         }
 
         public IServiceBridge GetServiceBridge()
         {
-            return environment.GetModule<IServiceBridge>();
+            var data = GetConfigurationSetting();
+            var nameService = GetNameService();
+            var protocolId = nameService.CreateName(
+                data.StartState, data.NonTerminalStates);
+            var clientId = nameService.CreateName(typeof(IClientBridge));
+            return environment.GetModule<IServiceBridge>(
+                clientId,protocolId,data.ModuleName);
         }
 
         public IInputSequenceHandler GetInputSequenceHandler()
         {
-            return provider.GetRequiredService<IInputSequenceHandler>();
+            return sequenceHandler;
         }
 
         public INameService GetNameService()
@@ -66,59 +64,8 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 
         public INonTerminalProxyHandler GetNonTerminalProxyHandler()
         {
-            return provider.GetRequiredService<INonTerminalProxyHandler>();
+            return proxyHandler;
         }
-
-        public ProxyGenerator GetProxyGenerator()
-        {
-            return _proxyGenerator;
-        }
-
-        public IStartInputSequenceHandler GetStartInputSequenceHandler()
-        {
-            return provider.GetRequiredService<IStartInputSequenceHandler>();
-        }
-
-        public ITerminalInputHandler GetTerminalInputHandler()
-        {
-            return provider.GetRequiredService<ITerminalInputHandler>();
-        }
-
-        public IDataChannel<TData> GetChannel<TData>()
-        {
-            return environment.GetModule<IDataChannel<TData>>();
-        }
-
-        public void CreateStateMap(Func<Type, string> stateMap, Func<string, Type> stateInverseMap)
-        {
-            if(context.HasStorage<Func<Type,string>>()
-                || context.HasStorage<Func<string,Type>>())
-            {
-                throw new InvalidOperationException("StateMap can only be stored once");
-            }
-            context.Store<Type, Func<Type, string>>(_ => typeof(Func<Type, string>), stateMap);
-            context.Store<Type, Func<string,Type>>(_ => typeof(Func<string,Type>), stateInverseMap);
-        }
-
-        public void CreateTransitionMap(Func<MethodCallExpression, string> transitionMap, Func<string, MethodCallExpression> transitionInverseMap)
-        {
-            if (context.HasStorage<Func<MethodCallExpression, string>>()
-                || context.HasStorage<Func<string, MethodCallExpression>>())
-            {
-                throw new InvalidOperationException("TransitionMap can only be stored once");
-            }
-            context.Store<Type, Func<MethodCallExpression, string>>(
-                _ => typeof(Func<MethodCallExpression, string>), transitionMap);
-            context.Store<Type, Func<string, MethodCallExpression>>(
-                _ => typeof(Func<string, MethodCallExpression>), transitionInverseMap);
-        }
-
-        //public void SetSequenceCompleted(bool sequenceCompleted)
-        //{
-        //    var settings = context.GetStoredSettings<Type>();
-        //    settings.Set(context, typeof(IClientBridge),
-        //        SEQUENCE_COMPLETED, sequenceCompleted);
-        //}
 
         public void SetMaximumLength(int maximumSequenceLength)
         {
@@ -177,24 +124,6 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
                 ?? throw new InvalidOperationException("Current State has not been set yet.");
         }
 
-        public Func<Type, string> GetStateMap()
-        {
-            if (!context.HasStorage<Func<Type, string>>())
-            {
-                throw new InvalidOperationException("No StateMap has been set.");
-            }
-            return context.Current<Func<Type,string>>()!;
-        }
-
-        public Dictionary<string, MethodCallExpression[]> GetStateTransitions()
-        {
-            if (!context.HasStorage<Dictionary<string, MethodCallExpression[]>>())
-            {
-                throw new InvalidOperationException("No StateTransitionsLookup has been set.");
-            }
-            return context.Current<Dictionary<string, MethodCallExpression[]>>()!;
-        }
-
         public void SetConfigurationSetting(ClientBridgeConfiguration data)
         {
             if (context.HasStorage<ClientBridgeConfiguration>())
@@ -222,16 +151,6 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             return context.Current<int>()!;
         }
 
-        public Func<MethodCallExpression, string> GetTransitionMap()
-        {
-            if (!context.HasStorage<Func<MethodCallExpression,string>>())
-            {
-                throw new InvalidOperationException(
-                    "No TransitionMap has been stored.");
-            }
-            return context.Current<Func<MethodCallExpression,string>>()!;
-        }
-
         public void SetCurrentTransition(MethodCallExpression currentTransition)
         {
             var settings = context.GetStoredSettings<Type>();
@@ -250,17 +169,61 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 
         public ICaptureTransitionHandler GetCaptureTransitionHandler()
         {
-            return provider.GetRequiredService<ICaptureTransitionHandler>();
+            return captureTransitionHandler;
         }
 
-        public Func<string, MethodCallExpression> GetTransitionInverseMap()
+        public object? GetProxy(Type returnType)
         {
-            if (!context.HasStorage<Func<string, MethodCallExpression>>())
+            var nameService = GetNameService();
+            var stateName = nameService.CreateName(returnType);
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetSetting<string, object>(
+                context, typeof(IClientBridge), stateName);
+        }
+
+        public void AddProxy(Type stateType, object proxy)
+        {
+            var nameService = GetNameService();
+            var stateName = nameService.CreateName(stateType);
+
+            var settings = context.GetStoredSettings<Type>();
+            if (settings.GetSetting<string, object>(
+                context, typeof(IClientBridge), stateName) == null)
             {
-                throw new InvalidOperationException(
-                    "No InverseTransitionMap has been stored.");
+                settings.Add(
+                    context, typeof(IClientBridge), stateName, proxy);
             }
-            return context.Current<Func<string, MethodCallExpression>>()!;
+        }
+
+        public void RemoveAllProxies()
+        {
+            if(context.HasStorage<StoredSettingData<Type, string, object>>())
+            {
+                context.RemoveStorage<(Type,string),StoredSettingData<Type,string,object>>();
+            }            
+        }
+
+        public void Dispose()
+        {
+            RemoveAllProxies();
+        }
+
+        public ITerminalInputHandler GetTerminalInputHandler()
+        {
+            return terminalHandler;
+        }
+
+        public IDataChannel<FSMInput> GetChannel()
+        {
+            return environment.GetModule<IDataChannel<FSMInput>>();
+        }
+
+        public string GetProtocol()
+        {
+            var nameService = GetNameService();
+            var data = GetConfigurationSetting();
+            return nameService.CreateName(data.StartState,
+                data.NonTerminalStates);
         }
     }
 }

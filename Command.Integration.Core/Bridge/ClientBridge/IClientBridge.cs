@@ -20,10 +20,12 @@ namespace Command.Integration.Core.Bridge.ClientBridge
     public interface IClientBridge
         : IModule
     {
+        string Protocol { get; }
+
         TStartState Start<TStartState>()
             where TStartState: class, IState;
 
         object? CaptureTransition(MethodInfo method, object?[] arguments);
-        void CaptureTerminalTransition(MethodInfo method, object?[] arguments);
+        object? CaptureTerminalTransition(MethodInfo method, object?[] arguments);
     }
 }

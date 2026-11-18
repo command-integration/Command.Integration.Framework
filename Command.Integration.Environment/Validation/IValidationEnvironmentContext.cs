@@ -41,5 +41,7 @@ namespace Command.Integration.Environment.Validation
         void SetClientBridge(IClientBridge bridge);
 
         IEnumerable<IModuleValidationRule> GetModuleValidationRules();
+
+        void RemoveClientBridge();
     }
 }

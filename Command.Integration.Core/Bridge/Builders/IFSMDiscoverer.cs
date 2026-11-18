@@ -18,10 +18,8 @@ using Command.Integration.Core.DTO;
 
 namespace Command.Integration.Core.Bridge.Builders
 {
-    public interface IFSMDiscoverer<TStart>
-        : IOperationHandler
-        where TStart : class, IState
+    public interface IFSMDiscoverer
     {
-        void Discover(IBridgeBuilderContext context, DiscoveryOption option);
+        void Discover(IBridgeBuilderContext context, DiscoveryOption option, Type startState);
     }
 }

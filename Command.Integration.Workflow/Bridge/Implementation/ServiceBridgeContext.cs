@@ -15,35 +15,32 @@
 
 using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
-using Command.Integration.Core.Data;
-using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
-using Command.Integration.Workflow.Bridge.EventBase;
+using Command.Integration.Core.Time;
+using Command.Integration.StateMachine.FiniteStateMachine;
 using Microsoft.Extensions.DependencyInjection;
-using Stateless;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
 {
     internal class ServiceBridgeContext(
         IContext context,
-        IServiceProvider serviceProvider)
+        IFSMInputHandler fSMInputHandler,
+        ITerminationHandler terminationHandler,
+        IEnvironmentContext environmentContext)
         : IServiceBridgeContext
     {
-        private const string STATE = "State";
         private const string TRANSITION = "Transition";
-        private const string REENTRY_FLAG = "ReentryFlag";
-        private const string TRANSITION_STAGE = "TransitionStage";
 
         public ICommandClock GetCommandClock()
         {
-            return serviceProvider.GetRequiredService<ICommandClock>();
+            return environmentContext.GetModule<ICommandClock>();
         }
 
         public INameService GetNameService()
         {
-            return serviceProvider.GetRequiredService<INameService>();
+            return environmentContext.GetModule<INameService>();
         }
 
         public TResource? GetResource<TResource>()
@@ -53,12 +50,12 @@ namespace Command.Integration.Workflow.Bridge.Implementation
 
         public IFSMInputHandler GetFSMInputHandler()
         {
-            return serviceProvider.GetRequiredService<IFSMInputHandler>();
+            return fSMInputHandler;
         }
 
         public ITerminationHandler GetTerminationHandler()
         {
-            return serviceProvider.GetRequiredService<ITerminationHandler>();
+            return terminationHandler;
         }
 
         public void SetResource<TResource>(TResource resource)
@@ -69,78 +66,29 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             }
         }
 
-        public ICallbackCoordinatorInternal GetCallbackCoordinatorInternal()
-        {
-            return serviceProvider.GetRequiredService<ICallbackCoordinatorInternal>();
-        }
-
-        public IStatelessDriver GetStatelessDriver()
-        {
-            return serviceProvider.GetRequiredService<IStatelessDriver>();
-        }
-
-        public ICallbackCoordinator GetCallbackCoordinator()
-        {
-            return serviceProvider.GetRequiredService<ICallbackCoordinator>();
-        }
-
-        public void SetCurrentState(string state)
-        {
-            var settings = context.GetStoredSettings<Type>();
-            settings.Set<string, string>(
-                context,
-                typeof(StateMachine<string, string>),
-                STATE, state);
-        }
-
-        public string GetCurrentState()
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, string>(
-                context,
-                typeof(StateMachine<string, string>),
-                STATE)!;
-        }
-
-        public void SetCurrentTransition(string transition)
+        public void SetCurrentTransition(MethodCallExpression transition)
         {
             var settings = context.GetStoredSettings<Type>();
             settings.Set(
                 context,
-                typeof(StateMachine<string, string>),
+                typeof(IStateMachine),
                 TRANSITION, transition);
         }
 
-        public string GetCurrentTransition()
+        public MethodCallExpression GetCurrentTransition()
         {
             var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, string>(
+            return settings.GetSetting<string, MethodCallExpression>(
                 context,
-                typeof(StateMachine<string, string>),
+                typeof(IStateMachine),
                 TRANSITION)!;
-        }
-        public ITransitionEventHandler GetOnTransitionCompleted()
-        {
-            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
-                typeof(WorkflowDomain.OnTransitionCompleted));
-        }
-
-        public ITransitionEventHandler GetOnTransitioned()
-        {
-            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
-                typeof(WorkflowDomain.OnTransitioned));
-        }
-
-        public IDataStoreService GetDataStoreService()
-        {
-            return serviceProvider.GetRequiredService<IDataStoreService>();
         }
 
         public IServiceBridgeTerminal GetBridgeTerminal()
         {
             var moduleName = GetModuleName();
             return moduleName != null
-                ? serviceProvider.GetRequiredKeyedService<IServiceBridgeTerminal>(
+                ? environmentContext.GetModule<IServiceBridgeTerminal>(
                     moduleName)
                 : throw new InvalidOperationException(
                     $"No Module has been defined");
@@ -162,73 +110,28 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                     $"No module was found.");
         }
 
-        public IReentryTransitionFilter GetReentryTransitionFilter()
+        public IStateMachine GetStateMachine()
         {
-            return serviceProvider.GetRequiredService<
-                IReentryTransitionFilter>();
+            return environmentContext.GetModule<IStateMachine>();
         }
 
-        public IStateEventHandler GetOnExit()
+        public void Reset()
         {
-            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
-                typeof(WorkflowDomain.OnExit));
+            context.Reset();
         }
 
-        public IStateEventHandler GetOnEntry()
-        {
-            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
-                typeof(WorkflowDomain.OnEntry));
-        }
-
-        public ITransitionEventHandler GetOnEntryFrom()
-        {
-            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
-                typeof(WorkflowDomain.OnEntryFrom));
-        }
-
-        public IStateEventHandler GetOnActivate()
-        {
-            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
-                typeof(WorkflowDomain.OnActivate));
-        }
-
-        public IStateEventHandler GetOnDeactivate()
-        {
-            return serviceProvider.GetRequiredKeyedService<IStateEventHandler>(
-                typeof(WorkflowDomain.OnDeactivate));
-        }
-
-        public ITransitionEventHandler GetOnInternal()
-        {
-            return serviceProvider.GetRequiredKeyedService<ITransitionEventHandler>(
-                typeof(WorkflowDomain.OnInternal));
-        }
-
-        public TransitionStage GetTransitionStage()
+        public string? GetCurrentProtocol()
         {
             var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, TransitionStage>(
-                context, typeof(string), TRANSITION_STAGE);
+            return settings.GetSetting<string, string>(
+                context, typeof(string), BridgeConstants.PROTOCOL);
         }
 
-        public void SetTransitionStage(TransitionStage transitionStage)
+        public void SetCurrentProtocol(string protocol)
         {
             var settings = context.GetStoredSettings<Type>();
-            settings.Set<string, TransitionStage>(
-                context, typeof(string), TRANSITION_STAGE, transitionStage);
-        }
-
-        public bool GetReentryFlag()
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, bool>(
-                context, typeof(string), REENTRY_FLAG);
-        }
-
-        public void SetReentryFlag(bool flag)
-        {
-            var settings = context.GetStoredSettings<Type>();
-            settings.Set(context, typeof(string), REENTRY_FLAG, flag);
+            settings.Set<string, string>(
+                context, typeof(string), BridgeConstants.PROTOCOL, protocol);
         }
     }
 }
