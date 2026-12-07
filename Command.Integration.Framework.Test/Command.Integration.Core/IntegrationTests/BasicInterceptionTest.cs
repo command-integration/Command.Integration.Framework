@@ -39,7 +39,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
             services.AddCoreDataStoreServices();
             services.AddCoreProxyServices();
             services.AddTransient<IUserRegister, UserRegister>();
-            services.AddValidationEnvironment();
+            services.AddEnvironment();
             services.AddExceptionalConditionServices();
         }
 

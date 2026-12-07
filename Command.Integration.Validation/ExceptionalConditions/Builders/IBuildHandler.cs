@@ -13,12 +13,14 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Exceptions;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IBuildHandler
     {
-        string Build(IExceptionalConditionBuilderContext context, Type openImplementationType);
+        string Build(IExceptionalConditionBuilderContext context, 
+            Type openImplementationType, Type exceptionType);
+        void PreCompiledProposition(
+            IExceptionalConditionBuilderContext context, string conditionId);
     }
 }

@@ -18,10 +18,8 @@ using System.Reflection;
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IClientBridge
-        : IModule
+        : IModule, IKernelService
     {
-        string Protocol { get; }
-
         TStartState Start<TStartState>()
             where TStartState: class, IState;
 

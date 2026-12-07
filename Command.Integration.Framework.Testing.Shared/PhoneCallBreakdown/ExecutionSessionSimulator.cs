@@ -30,11 +30,11 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
         private readonly Dictionary<ProtocolBlueprintKey, WorkflowConfigurationData> _registeredBlueprints = new();
 
         // 2. Pre-resolved root entry points (Facades) with their entire internal trees already wired
-        private readonly Dictionary<SessionServiceKey, object> _preWarmedFacades = new();
+        private readonly Dictionary<Type, object> _preWarmedFacades = new();
 
         public ExecutionSessionSimulator(
             Action<IServiceCollection> configureSessionModules,
-            params SessionServiceKey[] entryFaçadeTypes)
+            params Type[] entryFaçadeTypes)
         {
             var services = new ServiceCollection();
 
@@ -52,7 +52,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
             // system first
             foreach (var façadeType in entryFaçadeTypes)
             {
-                var instance = _sessionProvider.GetRequiredService(façadeType.ServiceType);
+                var instance = _sessionProvider.GetRequiredService(façadeType);
                 _preWarmedFacades[façadeType] = instance;
             }
         }
@@ -72,7 +72,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
 
         public object GetModule(Type moduleType)
         {
-            _preWarmedFacades.TryGetValue(new(moduleType), out object? module);
+            _preWarmedFacades.TryGetValue(moduleType, out object? module);
             return (module ?? throw new ArgumentException(
                     $"The Service {moduleType.GetFullName()} has not been registered."));
         }
@@ -80,7 +80,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
         public TService GetRequiredService<TService>()
             where TService : class
         {
-            _preWarmedFacades.TryGetValue(new(typeof(TService)), out object? service);
+            _preWarmedFacades.TryGetValue(typeof(TService), out object? service);
             return (TService)(service ?? throw new ArgumentException(
                 $"The Service {typeof(TService).GetFullName()} " +
                 "has not been registered."));
@@ -106,8 +106,27 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
 
         public object GetModule(Type objectType, object key)
         {
-            return _preWarmedFacades[
-                new SessionKeyedServiceKey(objectType, key)];
+            return _preWarmedFacades[objectType];
+        }
+
+        public TModule GetModule<TModule>(string protocolId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public TModule GetModule<TModule>(string clientId, string protocolId) where TModule : class
+        {
+            throw new NotImplementedException();
+        }
+
+        public object GetModule(Type moduleType, string protocolId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public object GetModule(Type moduleType, string clientId, string protocolId)
+        {
+            throw new NotImplementedException();
         }
     }
 }

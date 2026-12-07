@@ -23,5 +23,10 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         public void Dispatch(MethodCallExpression methodCall, object?[] payload)
         {
         }
+
+        public bool IsCoherent(object?[] payload)
+        {
+            return true;
+        }
     }
 }

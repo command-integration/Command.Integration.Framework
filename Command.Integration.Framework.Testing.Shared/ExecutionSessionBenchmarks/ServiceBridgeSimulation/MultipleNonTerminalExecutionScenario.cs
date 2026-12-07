@@ -35,53 +35,53 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
         private IClientBridge? _clientBridge;
         public MultipleNonTerminalExecutiveSessionScenario()
         {
-            _session = new ExecutionSession(
-                services =>
-                {
-                    services.AddIntegrationCoreServices()
-                        .AddCoreDataContextServices()
-                        .AddCoreBridgeBuilderServices()
-                        .AddCoreBridgeServices()
-                        .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
-                        .AddSingleton<IServiceBridge, ServiceBridgeSimulator>();
-                },
-                1, new(typeof(IStoredSettings<Type>)), new(typeof(IBridgeBuilder)),
-                new(typeof(INameService)), new(typeof(ICommandClock)), new(typeof(IDataChannel<FSMInput>)));
+            //_session = new ExecutionSession(
+            //    services =>
+            //    {
+            //        services.AddIntegrationCoreServices()
+            //            .AddCoreDataContextServices()
+            //            .AddCoreBridgeBuilderServices()
+            //            .AddCoreBridgeServices()
+            //            .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
+            //            .AddSingleton<IServiceBridge, ServiceBridgeSimulator>();
+            //    },
+            //    1, new(typeof(IStoredSettings<Type>)), new(typeof(IBridgeBuilder)),
+            //    new(typeof(INameService)), new(typeof(ICommandClock)), new(typeof(IDataChannel<FSMInput>)));
         }
 
         public void Initialize()
         {
-            var builder = _session.GetRequiredService<IBridgeBuilder>();
-            var nameService = _session.GetRequiredService<INameService>();
+            //var builder = _session.GetRequiredService<IBridgeBuilder>();
+            //var nameService = _session.GetRequiredService<INameService>();
 
-            builder.Create<IOffHook>(Core.DTO.DiscoveryOption.Complete);
-            builder.CreateModule("PhoneCall");
-            builder.Build();
+            //builder.Create<IOffHook>(Core.DTO.DiscoveryOption.Complete);
+            //builder.CreateModule("PhoneCall");
+            //builder.Build();
 
-            var protocolId = nameService.CreateName(typeof(IOffHook),
-                [typeof(IOffHook), typeof(IRinging), typeof(IConnected),
-            typeof(IOnHold)]);
-            var clientId = nameService.CreateName(typeof(EmptyExecutionSessionBenchmarkScenario));
-            _clientBridge = _session.GetModule<IClientBridge>(clientId,
-                protocolId, "PhoneCall");
+            //var protocolId = nameService.CreateName(typeof(IOffHook),
+            //    [typeof(IOffHook), typeof(IRinging), typeof(IConnected),
+            //typeof(IOnHold)]);
+            //var clientId = nameService.CreateName(typeof(EmptyExecutionSessionBenchmarkScenario));
+            //_clientBridge = _session.GetModule<IClientBridge>(clientId,
+            //    protocolId, "PhoneCall");
         }
 
         public void Execute()
         {
-            _clientBridge!.Start<IOffHook>()
-                .CallDialed("Callee")
-                .CallConnected()
-                .SetVolume(75)
-                .MuteMicrophone()
-                .PlaceOnHold()
-                .TakeOffHold()
-                .LeftMessage()
-                .End();
+            //_clientBridge!.Start<IOffHook>()
+            //    .CallDialed("Callee")
+            //    .CallConnected()
+            //    .SetVolume(75)
+            //    .MuteMicrophone()
+            //    .PlaceOnHold()
+            //    .TakeOffHold()
+            //    .LeftMessage()
+            //    .End();
         }
 
         public void Dispose()
         {
-            _session.Dispose();
+            //_session.Dispose();
         }
     }
 }

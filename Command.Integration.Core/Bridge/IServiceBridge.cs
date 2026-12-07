@@ -48,10 +48,9 @@ namespace Command.Integration.Core.Bridge
     // the client and produces valid expressions of the tools language.
     // this may also involve caching payload for differed use.
     public interface IServiceBridge
-        : IModule
+        : IModule, IKernelService
     {
-        string CurrentProtocol { get;}
-
         FSMOutput Process(IDataChannel<FSMInput> channel);
+
     } 
 }

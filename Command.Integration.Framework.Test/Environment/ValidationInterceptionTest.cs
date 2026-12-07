@@ -61,8 +61,10 @@ namespace Command.Integration.Framework.Test.Experiment
             Services.AddStateMachineServices();
             Services.AddWorkflowServices();
             Services.AddExceptionalConditionServices();
-            Services.AddValidationEnvironment();
-            Services.AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>("ExceptionBuilder");
+            Services.AddEnvironment();
+            Services.AddKeyedTransient<IServiceBridgeTerminal>(
+                "ExceptionBuilder", 
+                (sp, key) => sp.GetRequiredService<ValidationExceptionBuilder>());
         }
     }
 
@@ -124,19 +126,19 @@ namespace Command.Integration.Framework.Test.Experiment
 
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
+                Func<object, ICondition>, IValidationRuleBuilder, Action<object?>>(
                     c => c.WithArgument, b => b.OnWithArgument, compiler);
 
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Type, Type, object, string, string, ICondition>,
-                IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
+                Func<Type, MethodInfo, ICondition>,
+                IValidationRuleBuilder, Action<Type, MethodInfo>>(
                     t => t.WithArgument, b => b.OnWithArgument, compiler);
 
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Func<object?[], bool>, string[], ICondition>,
-                IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
+                Func<Type, MethodInfo, string[], ICondition>,
+                IValidationRuleBuilder, Action<Type, MethodInfo, string[]>>(
                     t => t.WithArgument, b => b.OnWithArgument, compiler);
 
             callbackCoordinator.Subscribe<
@@ -218,16 +220,16 @@ namespace Command.Integration.Framework.Test.Experiment
             Func<MethodInfo, object?[], Exception> validator = bridge.Start<IValidation>()
                 .On(actionWithArgumentsMethod)
                 .ForParameter("first")
-                .WithArgument(typeof(int), testArguments[actionWithArgumentsMethod][0])
-                .ThrowWhen(typeof(Equal<,>),typeof(InvalidOperationException))
+                .WithArgument(testArguments[actionWithArgumentsMethod][0])
+                .ThrowWhen(typeof(Equal<>),typeof(InvalidOperationException))
                 .And()
                 .ForParameter("second")
-                .WithArgument(typeof(DateTime), testArguments[actionWithArgumentsMethod][1])
-                .ThrowWhen(typeof(Equal<,>))
+                .WithArgument(testArguments[actionWithArgumentsMethod][1])
+                .ThrowWhen(typeof(Equal<>))
                 .And()
                 .ForParameter("third")
-                .WithArgument(typeof(string), testArguments[actionWithArgumentsMethod][2])
-                .ThrowWhen(typeof(Equal<,>))
+                .WithArgument(testArguments[actionWithArgumentsMethod][2])
+                .ThrowWhen(typeof(Equal<>))
                 .Build();
 
             ValidationRulesCache.Add(actionWithArgumentsMethod, validator);
@@ -235,16 +237,16 @@ namespace Command.Integration.Framework.Test.Experiment
             validator = bridge.Start<IValidation>()
                 .On(funcWithArgumentsMethod)
                 .ForParameter("year")
-                .WithArgument(typeof(int), testArguments[funcWithArgumentsMethod][0])
-                .ThrowWhen(typeof(Equal<,>), typeof(InvalidOperationException))
+                .WithArgument(testArguments[funcWithArgumentsMethod][0])
+                .ThrowWhen(typeof(Equal<>), typeof(InvalidOperationException))
                 .And()
                 .ForParameter("month")
-                .WithArgument(typeof(int), testArguments[funcWithArgumentsMethod][1])
-                .ThrowWhen(typeof(Equal<,>))
+                .WithArgument(testArguments[funcWithArgumentsMethod][1])
+                .ThrowWhen(typeof(Equal<>))
                 .And()
                 .ForParameter("day")
-                .WithArgument(typeof(int), testArguments[funcWithArgumentsMethod][2])
-                .ThrowWhen(typeof(Equal<,>))
+                .WithArgument(testArguments[funcWithArgumentsMethod][2])
+                .ThrowWhen(typeof(Equal<>))
                 .Build();
 
             ValidationRulesCache.Add(funcWithArgumentsMethod, validator);

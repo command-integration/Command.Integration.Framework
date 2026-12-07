@@ -46,8 +46,10 @@ namespace Command.Integration.Framework.Testing.Shared.TestFixtures
             Services.AddStateMachineServices();
             Services.AddWorkflowServices();
             Services.AddExceptionalConditionServices();
-            Services.AddValidationEnvironment();
-            Services.AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>("ExceptionBuilder");
+            Services.AddEnvironment();
+            Services.AddKeyedTransient<IServiceBridgeTerminal>(
+                "ExceptionBuilder", 
+                (sp, key) => sp.GetRequiredService<ValidationExceptionBuilder>());
 
         }
     }

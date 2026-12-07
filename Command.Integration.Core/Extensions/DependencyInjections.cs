@@ -46,7 +46,7 @@ namespace Command.Integration.Core.Extensions
             services.AddTransient(typeof(IBuilder), typeof(ProductBuilder));
             services.AddSingleton<ICommandClock, CommandClock>();
             services.AddSingleton(typeof(IDataChannel<>), typeof(DataChannel<>));
-            services.AddSingleton<INameService, NameServiceFacade>();
+            services.AddSingleton<INameService, NameServiceFaçade>();
             return services;
         }
 
@@ -92,6 +92,7 @@ namespace Command.Integration.Core.Extensions
 
         public static IServiceCollection AddCoreBridgeServices(this IServiceCollection services)
         {
+            services.AddTransient<IClientBridge, ClientBridge>();
             services.AddTransient<IClientBridgeContext, ClientBridgeContext>();
             services.AddTransient<IInputSequenceHandler, InputSequenceHandler>();
             services.AddTransient<ICaptureTransitionHandler, CaptureTransitionHandler>();
@@ -103,13 +104,12 @@ namespace Command.Integration.Core.Extensions
         public static IServiceCollection AddCoreCallbackCoordinationServices(
              this IServiceCollection services)
         {
-            services.AddSingleton<ICallbackCoordinator,CallbackCoordinator>();
-            services.AddSingleton(
-                sp => (ICallbackCoordinatorInternal)sp.GetRequiredService<ICallbackCoordinator>());
-            services.AddSingleton<
-                ICallbackCoordinationContext, CallbackCoordinationContext>();
-            services.AddTransient<ICallbackReceptor,CallbackReceptor>();
-            return services;
+            return services
+                .AddSingleton<CallbackCoordinator>()
+                .AddSingleton<ICallbackCoordinator>(sp => sp.GetRequiredService<CallbackCoordinator>())
+                .AddSingleton<ICallbackCoordinatorInternal>(sp => sp.GetRequiredService<CallbackCoordinator>())
+                .AddSingleton<ICallbackCoordinationContext, CallbackCoordinationContext>()
+                .AddTransient<ICallbackReceptor,CallbackReceptor>();
         }
     }
 }

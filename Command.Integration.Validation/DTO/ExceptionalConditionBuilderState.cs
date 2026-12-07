@@ -18,28 +18,12 @@ using System.Reflection;
 
 namespace Command.Integration.Validation.DTO
 {
-    public record ExceptionalConditionBuilderSetting(
-        MethodInfo Target,
-        ParameterInfo Parameter,
-        ValidationArgumentType ArgumentType,
-        object? Argument,
-        Type? StateDataType,
-        string? StatePath,
-        string? StateDelegateName
-    ) : ConfigurationSetting();
-
-    public record ValidationRuleTarget(
-        MethodInfo Target) : ConfigurationSetting();
     public class ExceptionalConditionBuilderState(
         MethodInfo method)
     {
         public MethodInfo Method { get; private set; } = method;
         public ParameterInfo?  Parameter { get; set; }
-        public ValidationArgumentType ArgumentType { get; set; } = ValidationArgumentType.Value;
         public List<ExceptionalConditionArgument> Arguments { get; set; } = [];
-        public Type? StateDataType { get; set; }
-        public string? StatePath { get; set; }
-        public string? StateDelegateName { get; set; }
         public Type? OpenImplementationType { get; internal set; }
     }
 }

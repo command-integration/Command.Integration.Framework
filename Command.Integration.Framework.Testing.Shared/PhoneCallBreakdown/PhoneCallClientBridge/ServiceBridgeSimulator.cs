@@ -27,7 +27,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         INameService nameService)
         : IServiceBridge, IConfigurable
     {
-        public string CurrentProtocol => string.Empty;
+        public string Protocol => string.Empty;
 
         public void Configure(ConfigurationSetting settings)
         {
@@ -40,6 +40,10 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                 nameof(IOffHook.End))!.ToCallExpression(typeof(IOffHook));
             return new FSMOutput(DateTime.Now, typeof(IOffHook),
                 transition, Array.Empty<object?>(), null);
+        }
+
+        public void Reset()
+        {
         }
     }
 }

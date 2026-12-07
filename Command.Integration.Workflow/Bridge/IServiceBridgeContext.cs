@@ -14,8 +14,8 @@
 //
 
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Data;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
 using Command.Integration.StateMachine.FiniteStateMachine;
@@ -24,6 +24,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Workflow.Bridge
 {
     public interface IServiceBridgeContext
+        : IModuleContext
     {
         TResource? GetResource<TResource>();
 

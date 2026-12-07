@@ -20,6 +20,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.Callback
 {
     public interface ICallbackCoordinationContext
+        : IModuleContext
     {
         void SetSubscription(CallbackSubscription subscription);
 
@@ -34,5 +35,6 @@ namespace Command.Integration.Core.Bridge.Callback
         CallbackSubscription? GetSubscription(MethodCallExpression eventMethod);
         Delegate? GetCachedDelegate(MethodCallExpression methodCall, object? callbackObject);
         void RemoveCallbacks(object? listener);
+        IEnumerable<CallbackSubscription> GetAllSubscriptions();
     }
 }

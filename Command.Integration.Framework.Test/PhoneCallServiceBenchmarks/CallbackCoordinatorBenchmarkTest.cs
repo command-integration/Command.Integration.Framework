@@ -15,7 +15,6 @@
 
 
 using Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallBackCoordinator;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Framework.Test.PhoneCallServiceBenchmarks
 {

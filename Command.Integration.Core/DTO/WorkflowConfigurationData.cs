@@ -18,6 +18,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.DTO
 {
     public record WorkflowConfigurationData(
+        string ProtocolId,
         string ModuleName,
         Type StartState,
         Type[] NonTerminalStates,
@@ -27,7 +28,7 @@ namespace Command.Integration.Core.DTO
         TriggerConfigurationData[] TriggerConfigurations,
         int MaximumSequenceLength,
         Func<bool>? Guard = null
-    ) : ConfigurationSetting();
+    ) : ConfigurationSetting(ProtocolId);
 
     // applicable to both terminal and non-terminal states
     public record StateConfigurationData(

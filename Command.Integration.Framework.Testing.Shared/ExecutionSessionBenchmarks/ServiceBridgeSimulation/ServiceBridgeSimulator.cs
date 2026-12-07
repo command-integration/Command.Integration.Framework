@@ -23,7 +23,7 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
     internal class ServiceBridgeSimulator
         : IServiceBridge, IConfigurable
     {
-        public string CurrentProtocol => string.Empty;
+        public string Protocol => string.Empty;
 
         public void Configure(ConfigurationSetting settings)
         {            
@@ -34,6 +34,10 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
             var input = channel.Consume(nameof(ServiceBridgeSimulator));
             channel.Clear();
             return new FSMOutput(input.Timestamp, input.State, input.Transition, input.Payload, null);
+        }
+
+        public void Reset()
+        {
         }
     }
 }

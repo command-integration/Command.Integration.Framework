@@ -18,7 +18,6 @@ using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
-using Command.Integration.Core.Utility;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
@@ -43,13 +42,13 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 
         public IServiceBridge GetServiceBridge()
         {
+            // formulate the lease for the pooled IServiceBridge service
             var data = GetConfigurationSetting();
             var nameService = GetNameService();
             var protocolId = nameService.CreateName(
                 data.StartState, data.NonTerminalStates);
-            var clientId = nameService.CreateName(typeof(IClientBridge));
-            return environment.GetModule<IServiceBridge>(
-                clientId,protocolId,data.ModuleName);
+            
+            return environment.GetModule<IServiceBridge>(protocolId);
         }
 
         public IInputSequenceHandler GetInputSequenceHandler()
@@ -218,12 +217,24 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
             return environment.GetModule<IDataChannel<FSMInput>>();
         }
 
-        public string GetProtocol()
+        public string? GetProtocol()
         {
             var nameService = GetNameService();
-            var data = GetConfigurationSetting();
-            return nameService.CreateName(data.StartState,
-                data.NonTerminalStates);
+            try
+            {
+                var data = GetConfigurationSetting();
+                return (data != null)
+                    ? nameService.CreateName(data.StartState,
+                        data.NonTerminalStates)
+                    : null;
+            }
+            catch {  return null; }
+        }
+
+        public void Reset()
+        {            
+            RemoveAllProxies();
+            context.Reset();
         }
     }
 }

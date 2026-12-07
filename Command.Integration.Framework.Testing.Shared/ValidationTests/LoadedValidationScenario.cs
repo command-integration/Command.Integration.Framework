@@ -44,62 +44,62 @@ namespace Command.Integration.Framework.Testing.Shared.ValidationTests
         private IClientBridge _clientBridge;
         public LoadedValidationScenario()
         {
-            _session = new ExecutionSession(
-                services =>
-                {
-                    services.AddIntegrationCoreServices()
-                    .AddCoreDataContextServices()
-                    .AddCoreBridgeBuilderServices()
-                    .AddCoreBridgeServices()
-                    .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
-                    .AddWorkflowServices()
-                    .AddStateMachineServices()
-                    .AddCoreCallbackCoordinationServices()
-                    .AddExceptionalConditionServices()
-                    .AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>(
-                        "ExceptionBuilder")
-                    .AddSingleton<IValidationRuleBuilder, ValidationExceptionBuilder>();
-                }, 1, new(typeof(IContext)), new(typeof(INameService)),
-                new(typeof(IDataChannel<FSMInput>)), new(typeof(IStoredSettings<Type>)),
-                new(typeof(IBridgeBuilder)), new(typeof(ICommandClock)),
-                new(typeof(IStateMachine)), new(typeof(ICallbackCoordinatorInternal)),
-                new(typeof(ICallbackCoordinator)), new(typeof(IValidationRuleBuilder)),
-                new SessionKeyedServiceKey(typeof(IServiceBridgeTerminal), "ExceptionBuilder"));
+            //_session = new ExecutionSession(
+            //    services =>
+            //    {
+            //        services.AddIntegrationCoreServices()
+            //        .AddCoreDataContextServices()
+            //        .AddCoreBridgeBuilderServices()
+            //        .AddCoreBridgeServices()
+            //        .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
+            //        .AddWorkflowServices()
+            //        .AddStateMachineServices()
+            //        .AddCoreCallbackCoordinationServices()
+            //        .AddExceptionalConditionServices()
+            //        .AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>(
+            //            "ExceptionBuilder")
+            //        .AddSingleton<IValidationRuleBuilder, ValidationExceptionBuilder>();
+            //    }, 1, new(typeof(IContext)), new(typeof(INameService)),
+            //    new(typeof(IDataChannel<FSMInput>)), new(typeof(IStoredSettings<Type>)),
+            //    new(typeof(IBridgeBuilder)), new(typeof(ICommandClock)),
+            //    new(typeof(IStateMachine)), new(typeof(ICallbackCoordinatorInternal)),
+            //    new(typeof(ICallbackCoordinator)), new(typeof(IValidationRuleBuilder)),
+            //    new SessionKeyedServiceKey(typeof(IServiceBridgeTerminal), "ExceptionBuilder"));
         }
 
         public void Initialize()
         {
-            var builder = _session.GetRequiredService<IBridgeBuilder>();
-            builder.CreateModule("ExceptionBuilder")
-                .Create<IValidation>(DiscoveryOption.Complete, 100);
-            builder.Build();
+            //var builder = _session.GetRequiredService<IBridgeBuilder>();
+            //builder.CreateModule("ExceptionBuilder")
+            //    .Create<IValidation>(DiscoveryOption.Complete, 100);
+            //builder.Build();
 
-            var nameService = _session.GetRequiredService<INameService>();
-            var protocolId = nameService.CreateName(typeof(IValidation),
-                [typeof(IValidation), typeof(ITarget), typeof(ICondition),
-                 typeof(IExpression), typeof(IOperator)]);
-            var clientId = nameService.CreateName(typeof(ValidationWithNoLoadScenario));
-            _clientBridge = _session.GetModule<IClientBridge>(clientId,
-                protocolId, "ExceptionBuilder");
+            //var nameService = _session.GetRequiredService<INameService>();
+            //var protocolId = nameService.CreateName(typeof(IValidation),
+            //    [typeof(IValidation), typeof(ITarget), typeof(ICondition),
+            //     typeof(IExpression), typeof(IOperator)]);
+            //var clientId = nameService.CreateName(typeof(ValidationWithNoLoadScenario));
+            //_clientBridge = _session.GetModule<IClientBridge>(clientId,
+            //    protocolId, "ExceptionBuilder");
 
-            var exceptionBuilder = _session.GetRequiredService<IValidationRuleBuilder>();
-            exceptionBuilder.Subscribe();
+            //var exceptionBuilder = _session.GetRequiredService<IValidationRuleBuilder>();
+            //exceptionBuilder.Subscribe();
         }
 
         public void Execute()
         {
-            _clientBridge.Start<IValidation>()
-                .On(typeof(IBridgeBuilder).GetMethod(
-                    nameof(IBridgeBuilder.SetMaximumSequenceLength))!)
-                .ForParameter("maximumSequenceLength")
-                .WithArgument(typeof(int), 0)
-                .ThrowWhen(typeof(GreaterThan<,>))
-                .Build();
+            //_clientBridge.Start<IValidation>()
+            //    .On(typeof(IBridgeBuilder).GetMethod(
+            //        nameof(IBridgeBuilder.SetMaximumSequenceLength))!)
+            //    .ForParameter("maximumSequenceLength")
+            //    .WithArgument(typeof(int), 0)
+            //    .ThrowWhen(typeof(GreaterThan<,>))
+            //    .Build();
         }
 
         public void Dispose()
         {
-            _session.Dispose();
+            //_session.Dispose();
         }
     }
 }

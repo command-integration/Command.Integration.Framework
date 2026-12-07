@@ -45,7 +45,7 @@ namespace Command.Integration.Framework.Testing.Shared.BridgeTests
                     .On(typeof(IBridgeBuilder).GetMethod(nameof(IBridgeBuilder.SetMaximumSequenceLength))!)
                     .ForParameter("maximumSequenceLength")
                     .Not()
-                    .ThrowWhen(typeof(GreaterThan<,>))
+                    .ThrowWhen(typeof(GreaterThan<>))
                     .Build();
             }
         }

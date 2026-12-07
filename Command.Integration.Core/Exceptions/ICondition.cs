@@ -20,15 +20,10 @@ namespace Command.Integration.Core.Exceptions
     public interface ICondition
         : IState
     {
-        ICondition WithArgument(Func<object?[],bool> predicate,
+        ICondition WithArgument(Type sourceModuleType, MethodInfo predicateMethod,
             string[] parameterNames);
-        ICondition WithArgument(
-            Type argumentType, 
-            object? argument);
-        ICondition WithArgument(
-            Type stateType, Type argumentType,
-            object state, string stateDelegateName,
-            string stateArgumentPath);
+        ICondition WithArgument(object? comparisonValue);
+        ICondition WithArgument(Type sourceModuleType, MethodInfo comparisonValueMethod);
         ICondition Not();
         IExpression ThrowWhen(Type openImplementationType, Type exceptionType);
         IExpression ThrowWhen(Type openImplementationType);

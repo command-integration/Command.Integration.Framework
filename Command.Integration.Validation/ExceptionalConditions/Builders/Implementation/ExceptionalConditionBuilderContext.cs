@@ -13,24 +13,26 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
-using Command.Integration.Core.DTO;
-using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
-using Microsoft.Extensions.DependencyInjection;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
-    internal class ExceptionalConditionBuilderContext(IServiceProvider provider, IContext context)
+    internal class ExceptionalConditionBuilderContext(
+        IContext context,
+        IBuildHandler buildHandler,
+        IOnHandler onHandler,
+        IWithParameterHandler withParameterHandler,
+        IArgumentHandler argumentHandler,
+        IEnvironmentContext environmentContext
+    )
         : IExceptionalConditionBuilderContext
     {
-        public void AddExceptionalCondition(string conditionId, ExceptionalConditionArgument setting)
+        public ICallbackCoordinatorInternal GetCallbackCoordinator()
         {
-            var settings = context.GetStoredSettings<Type>();
-            settings.Add(context, typeof(ExceptionalConditionBuilderState), conditionId, setting);
+            return environmentContext.GetModule<ICallbackCoordinatorInternal>();
         }
 
         public ExceptionalConditionBuilderState GetBuilderState()
@@ -45,34 +47,22 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
 
         public IBuildHandler GetBuildHandler()
         {
-            return provider.GetRequiredService<IBuildHandler>();
-        }
-
-        public ExceptionalConditionArgument GetConfigurationSetting(string conditionId)
-        {
-            var settings = context.GetStoredSettings<Type>();
-            var setting = settings.GetSetting<string, ExceptionalConditionArgument>(
-                context, typeof(ExceptionalConditionBuilderState), conditionId);
-            if(setting != null)
-            {
-                return setting;
-            }
-            throw new InvalidOperationException($"No {nameof(ConfigurationSetting)} was found.");
+            return buildHandler;
         }
 
         public IOnHandler GetOnHandler()
         {
-            return provider.GetRequiredService<IOnHandler>();
+            return onHandler;
         }
 
         public IParameterSelector GetParameterSelector()
         {
-            return provider.GetRequiredService<IParameterSelector>();
+            return environmentContext.GetModule<IParameterSelector>();
         }
 
         public IWithParameterHandler GetWithParameterHandler()
         {
-            return provider.GetRequiredService<IWithParameterHandler>();
+            return withParameterHandler;
         }
 
         public void SetBuilderState(ExceptionalConditionBuilderState state)
@@ -87,52 +77,19 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
             }    
         }
 
-        public IExceptionalConditionFactory<TException> GetExceptionalConditionFactory<TException>()
-            where TException : Exception
-        {
-            return provider.GetRequiredService<IExceptionalConditionFactory<TException>>();
-        }
-
         public IArgumentHandler GetArgumentHandler()
         {
-            return provider.GetRequiredService<IArgumentHandler>();
+            return argumentHandler;
         }
 
         public IArgumentBuilder GetArgumentBuilder()
         {
-            return provider.GetRequiredService<IArgumentBuilder>();
+            return environmentContext.GetModule<IArgumentBuilder>();
         }
 
-        public IExceptionalConditionBuildHandler GetExceptionalConditionBuildHandler()
+        public void Clear()
         {
-            return provider.GetRequiredService<IExceptionalConditionBuildHandler>();
-        }
-
-        public IExceptionalCondition<TException>? GetExceptionalCondition<TException>(
-            string conditionId) where TException : Exception
-        {
-            var settings = context.GetStoredSettings<Type>();
-            return settings.GetSetting<string, IExceptionalCondition<TException>>(
-                context, typeof(IExceptionalCondition<TException>), conditionId);
-        }
-
-        public void AddExceptionalCondition<TException>(
-            string conditionId,
-            IExceptionalCondition<TException> exceptionalCondition)
-            where TException : Exception
-        {
-            var settings = context.GetStoredSettings<Type>();
-            settings.Add(context, typeof(IExceptionalCondition<TException>), 
-                conditionId, exceptionalCondition);
-            ExceptionalConditionBuilderState? state = settings
-                .GetSetting<string, ExceptionalConditionBuilderState>(
-                    context, typeof(ExceptionalConditionBuilderState), conditionId);
-            if(state is not null)
-            {
-                settings.Remove<string, ExceptionalConditionBuilderState>(
-                    context, typeof(ExceptionalConditionBuilderState),
-                    conditionId, state);
-            }
+            context.Reset();
         }
     }
 }

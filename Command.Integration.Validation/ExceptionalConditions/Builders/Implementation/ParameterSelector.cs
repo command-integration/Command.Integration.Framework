@@ -21,12 +21,6 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
     internal class ParameterSelector(IExceptionalConditionBuilderContext context)
         : IParameterSelector
     {
-        public string Build(Type openImplementationType)
-        {
-            IBuildHandler buildHandler = context.GetBuildHandler();
-            return buildHandler.Build(context, openImplementationType);
-        }
-
         public IArgumentBuilder WithParameter(string parameterName)
         {
             IWithParameterHandler handler = context.GetWithParameterHandler();

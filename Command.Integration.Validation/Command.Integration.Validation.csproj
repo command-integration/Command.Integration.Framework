@@ -7,6 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="ExceptionalConditions\Builders\IDelegateSelectorInternal.cs" />
+    <Compile Remove="ExceptionalConditions\Builders\IExceptionalConditionBuildHandler.cs" />
+    <Compile Remove="ExceptionalConditions\Builders\Implementation\DelegateSelectorInternal.cs" />
+    <Compile Remove="ExceptionalConditions\Builders\Implementation\ExceptionalConditionBuildHandler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="ExceptionBuilder\IOnThrowWhenHandler.cs" />
   </ItemGroup>
 

@@ -13,32 +13,45 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Exceptions;
 using Command.Integration.StateMachine;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
-    public class ValidationExceptionBuilder(IExceptionBuilderContext context)
-        : IValidationRuleBuilder,IDisposable
+    public class ValidationExceptionBuilder : IValidationRuleBuilder, IServiceBridgeTerminal,IDisposable
     {
+        private readonly IExceptionBuilderContext _context;
+        private readonly IServiceBridgeTerminal _terminal;
+        public ValidationExceptionBuilder(IExceptionBuilderContext context)
+        {
+            _context = context;
+            _terminal = new BuildExceptionTerminal(context);
+        }
+
+        public string Name => _context.GetName();
+
+        public bool IsGate => true;
+
         public void OnOn(MethodInfo target) 
-        { 
-            IOnOnHandler handler = context.GetOnOnHandler();
-            handler.On(context, target);
+        {
+            IOnOnHandler handler = _context.GetOnOnHandler();
+            handler.On(_context, target);
         }
 
         public void OnForParameter(string parameterName)
         {
-            IOnForParameterHandler handler = context.GetOnForParameterHander();
-            handler.ForParameter(context, parameterName);
+            var handler = _context.GetOnForParameterHander();
+            handler.ForParameter(_context, parameterName);
         }
 
         public void OnThrowWhen(Type exception, string conditionId)
         {
-            IOnThrowWhenHandler handler = context.GetOnThrowWhenHandler();
+            IOnThrowWhenHandler handler = _context.GetOnThrowWhenHandler();
             handler.OnThrowWhen(
-                context,
+                _context,
                 exception,
                 conditionId);
         }
@@ -65,48 +78,47 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 
         public void OnAnd()
         {
-            IOnAndHandler handler = context.GetOnAndHandler();
-            handler.OnAnd(context);
+            IOnAndHandler handler = _context.GetOnAndHandler();
+            handler.OnAnd(_context);
         }
 
         public void OnOr()
         {
-            IOnOrHandler handler = context.GetOnOrHandler();
-            handler.OnOr(context);
+            IOnOrHandler handler = _context.GetOnOrHandler();
+            handler.OnOr(_context);
         }
 
         public void OnNot()
         {
-            IOnNotHandler handler = context.GetOnNotHandler();
-            handler.OnNot(context);
+            IOnNotHandler handler = _context.GetOnNotHandler();
+            handler.OnNot(_context);
         }
 
-        public void OnWithArgument(Type argumentType, object? argument)
+        public void OnWithArgument(object? comparisonValue)
         {
-            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler();
-            handler.Argument(context,argumentType, argument);
+            IOnWithArgumentHandler handler = _context.GetOnWithArgumentHandler();
+            handler.Argument(_context, comparisonValue);
         }
 
-        public void OnWithArgument(Func<object?[],bool> predicate, 
+        public void OnWithArgument(Type sourceModuleType, MethodInfo predicateMethod, 
             string[] parameterNames)
         {
-            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler();
-            handler.Argument(context, predicate, parameterNames);
+            IOnWithArgumentHandler handler = _context.GetOnWithArgumentHandler();
+            handler.Argument(_context, sourceModuleType, predicateMethod, parameterNames);
         }
 
-        public void OnWithArgument(Type stateType, Type argumentType, 
-            object state, string stateDelegateName, string stateArgumentPath)
+        public void OnWithArgument(
+            Type sourceModuleType, MethodInfo comparisonValueMethod)
         {
-            IOnWithArgumentHandler handler = context.GetOnWithArgumentHandler();
-            handler.Argument(context, stateType, argumentType, 
-                state, stateDelegateName, stateArgumentPath);
+            IOnWithArgumentHandler handler = _context.GetOnWithArgumentHandler();
+            handler.Argument(_context, sourceModuleType, comparisonValueMethod);
         }
 
         public void OnThrowWhen(Type openImplementationType, Type exception)
         {
-            IOnThrowWhenHandler handler = context.GetOnThrowWhenHandler();
+            IOnThrowWhenHandler handler = _context.GetOnThrowWhenHandler();
             handler.OnThrowWhen(
-                context, openImplementationType, exception);
+                _context, openImplementationType, exception);
         }
 
         public void OnThrowWhen(Type openImplementationType)
@@ -114,9 +126,15 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
             OnThrowWhen(openImplementationType, typeof(ArgumentException));
         }
 
-        public void Subscribe()
+        public void 
+            Subscribe()
         {
-            var callbackCoordinator = context.GetCallbackCoordinator();
+
+            var callbackCoordinator = _context.GetCallbackCoordinator();
+
+            var eventMethodExpression = ((Expression<Func<IValidation, Func<MethodInfo, ITarget>>>)
+                (v => v.On));
+
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnEntryFrom, IValidation,
                 Func<MethodInfo, ITarget>, IValidationRuleBuilder, Action<MethodInfo>>(
@@ -132,22 +150,21 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                 Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
                     t => t.ForParameter, b => b.OnForParameter, this);
 
-
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
+                Func<object, ICondition>, IValidationRuleBuilder, Action<object?>>(
                     c => c.WithArgument, b => b.OnWithArgument, this);
 
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Type, Type, object, string, string, ICondition>,
-                IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
+                Func<Type, MethodInfo, string[], ICondition>,
+                IValidationRuleBuilder, Action<Type, MethodInfo, string[]>>(
                     t => t.WithArgument, b => b.OnWithArgument, this);
 
             callbackCoordinator.Subscribe<
                 WorkflowDomain.OnInternal, ICondition,
-                Func<Func<object?[], bool>, string[], ICondition>,
-                IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
+                Func<Type, MethodInfo, ICondition>,
+                IValidationRuleBuilder, Action<Type, MethodInfo>>(
                     t => t.WithArgument, b => b.OnWithArgument, this);
 
             callbackCoordinator.Subscribe<
@@ -219,8 +236,28 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 
         public void Dispose()
         {
-            var callbackCoordinator = context.GetCallbackCoordinator();
+            var callbackCoordinator = _context.GetCallbackCoordinator();
             callbackCoordinator.Unsubscribe(this);
+        }
+
+        public void Clear()
+        {
+            _context.Clear();
+        }
+
+        public void Build()
+        {
+            _terminal.Build();
+        }
+
+        public TTerminal Build<TTerminal>() where TTerminal : class
+        {
+            return _terminal.Build<TTerminal>();
+        }
+
+        public TValue Create<TValue>() where TValue : struct
+        {
+            return Create<TValue>();
         }
     }
 }

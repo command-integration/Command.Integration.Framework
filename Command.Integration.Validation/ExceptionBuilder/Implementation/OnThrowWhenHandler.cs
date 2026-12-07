@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Validation.DTO;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
@@ -23,36 +24,36 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         public void OnThrowWhen(IExceptionBuilderContext context,
             Type exceptionType, string conditionId)
         {
-            ExceptionBuilderState state = context.GetExceptionBuilderState();
-            state.ExceptionType = exceptionType;
-            state.ConditionId = conditionId;
-            state.ExceptionalConditions.Add(
-                new ExceptionalConditionNode(state.ExceptionType, state.NotFlag,
-                    state.Operator == BooleanOperatorType.Or, conditionId)
-                );
-            state.Arguments.Clear();
-            context.SetExceptionBuilderState(state);
+            // since we are using previously compiled proposition, any propositional
+            // arguments or predicates we have specified with respect to the current
+            // proposition is discarded,
+            var argumentBuilder = context.GetArgumentBuilder();
+            argumentBuilder.PreCompiledProposition(conditionId);
+            CreateTerm(context, exceptionType, conditionId);
         }
 
         public void OnThrowWhen(IExceptionBuilderContext context,
             Type openImplementationType, Type exceptionType)
         {
-            ExceptionBuilderState state = context.GetExceptionBuilderState();
-            state.OpenExceptionalConditionType = openImplementationType;            
-            var conditionId = BuildExceptionalConditionArguments(context, openImplementationType);
-            context.SetExceptionBuilderState(state);
-            OnThrowWhen(context, exceptionType, conditionId);
+            var conditionBuilder = context.GetArgumentBuilder();
+            var conditionId = conditionBuilder.Build(
+                openImplementationType, exceptionType);
+
+            // Add one more ExceptionalConditionNode
+            CreateTerm(context, exceptionType, conditionId);
         }
 
-        private string BuildExceptionalConditionArguments(
-            IExceptionBuilderContext context, Type openImplementationType)
+        static void CreateTerm(
+            IExceptionBuilderContext context, Type exceptionType, string conditionId)
         {
-            var state = context.GetExceptionBuilderState();
-            var conditionBuilder = context.GetDelegateSelector();
-            var conditionId = conditionBuilder.Build(
-                state.Target, state.Parameter,
-                state.Arguments, openImplementationType);
-            return conditionId;
+
+            // Add one more ExceptionalConditionNode
+            ExceptionBuilderState state = context.GetExceptionBuilderState();
+            var newTerm =
+                new ExceptionalConditionNode(exceptionType, state.NotFlag,
+                    state.Operator == BooleanOperatorType.Or, conditionId);
+            state.ExceptionalConditions.Add(newTerm);
+            context.SetExceptionBuilderState(state);
         }
     }
 }

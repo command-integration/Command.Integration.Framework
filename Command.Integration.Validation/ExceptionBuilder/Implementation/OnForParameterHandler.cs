@@ -22,9 +22,12 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
     {
         public void ForParameter(IExceptionBuilderContext context, string parameterName)
         {
+            var parameterSelector = context.GetParameterSelector();
+            parameterSelector.WithParameter(parameterName);
+
+            // remember the current running parameter 
             var state = context.GetExceptionBuilderState();
-            var parameter = DelegateParameterSelector.SelectParameter(
-                () => state.Target, parameterName)!;
+            var parameter = Array.Find(state.Target.GetParameters(), p=>p.Name == parameterName);
             state.Parameter = parameter;
             context.SetExceptionBuilderState(state);
         }

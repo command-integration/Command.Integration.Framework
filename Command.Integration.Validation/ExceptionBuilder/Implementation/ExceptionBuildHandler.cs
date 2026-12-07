@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation.DTO;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,27 +31,24 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         {
             // 1. Get state data
             ExceptionBuilderState state = context.GetExceptionBuilderState();
-            
-            // 2. get exceptional conditions builder context
-            var conditionBuilderContext = context.GetExceptionalConditionBuilderContext();
 
-            // 3. define input parameters
+            // 2. define input parameters
             var methodParameter = Expression.Parameter(typeof(MethodInfo), "method");
             var argumentsParameter = Expression.Parameter(typeof(object?[]), "args");
 
-            // 4. create a variable to store the first exception encountered
+            // 3. create a variable to store the first exception encountered
             var exceptionVariable = Expression.Variable(typeof(Exception),"exception");
             var initExceptionExpression = Expression.Assign(
                 exceptionVariable,
                 Expression.Constant(null, typeof(Exception)));
 
-            // 5. create a variable to store evaluation of the evolving rule
+            // 4. create a variable to store evaluation of the evolving rule
             var validationVariable = Expression.Variable(typeof(bool), "validation");
             var initValidationExpression = Expression.Assign(
                 validationVariable,
                 Expression.Constant(true));
 
-            // 6. each proposition is resolved and evaluated. Then 
+            // 5. each proposition is resolved and evaluated. Then 
             // it is applied to the validation rule with appropriate
             // logical connectors
             MethodInfo genericFactoryMethod = typeof(ExceptionBuilderHelpers)
@@ -60,31 +58,30 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
             MethodInfo isValidMethod = typeof(IValidationRule)
                 .GetMethod(nameof(IValidationRule.IsValid))!;
 
-
             var conditionExpressions = state.ExceptionalConditions
                 .Select(condition => CreateExceptionalConditionLambda(
-                    context,genericFactoryMethod, isValidMethod, 
+                    context, genericFactoryMethod, isValidMethod, 
                     condition, methodParameter, argumentsParameter,
                     validationVariable, exceptionVariable));
 
-            // create the validation rule delegate function and store it to the
+            // 6. create the validation rule delegate function and store it to the
             // ValidationRule delegates cache
 
-            // create lambda expression body
+            // 6.1 create lambda expression body
             BlockExpression lambdaBody;
             lambdaBody = Expression.Block(
                 [exceptionVariable, validationVariable],
                 [
-                    // initialize the exception variable
+                    // 6.1.1 initialize the exception variable
                     initExceptionExpression,
 
-                    // declare validation variable
+                    // 6.1.2 declare validation variable
                     validationVariable,
 
-                    // initialize the validation variable
+                    // 6.1.3 initialize the validation variable
                     initValidationExpression,
 
-                    // spread the validity test expressions
+                    // 6.1.4 spread the validity test expressions
                     .. conditionExpressions.Select(l=>
                         Expression.Assign(
                             exceptionVariable,
@@ -96,12 +93,12 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                         )
                     ).ToArray(),
 
-                    // return exception
+                    // 6.1.5 return exception
                     exceptionVariable
                 ]
             );
 
-            // create the validation rule
+            // 6.2 create the validation rule
             return Expression.Lambda<Func<MethodInfo, object?[], Exception>>(
                     lambdaBody, 
                     methodParameter, 
@@ -124,32 +121,32 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                 ParameterExpression exceptionVariable
             )
         {
-            // 6. each proposition is resolved and evaluated. Then 
+            // Each proposition is resolved and evaluated. Then 
             // it is applied to the validation rule with appropriate logical connectors
 
-            // define local variables
+            // 1. define local variables
             ParameterExpression exceptionalCondition = Expression.Variable(
                 typeof(IExceptionalCondition<>).MakeGenericType(condition.ExceptionType),
                 "condition"
             );
             ParameterExpression isValidCondition = Expression.Variable(typeof(bool), "isValid");
 
-            // close the generic factory method with the specific exception type
+            // 2. close the generic factory method with the specific exception type
             var factoryMethod = genericFactoryMethod.MakeGenericMethod(condition.ExceptionType);
 
-            // acquire the ExceptionType(string message) constructor
+            // 3. acquire the ExceptionType(string message) constructor
             var exceptionConstructor = condition.ExceptionType
             .GetConstructor([typeof(string)])!;
 
-            // 1. check if there is any negation operator and apply it to the
+            // 4. check if there is any negation operator and apply it to the
             // isValidCondition local variable
             var negationExpression = Expression.Constant(condition.HasNot, typeof(bool));
 
             BlockExpression conditionInnerLambdaBody = Expression.Block(
-                // local variables
+                // 4.1 local variables
                 [exceptionalCondition, isValidCondition],
 
-                // call the factory method, create lambda expression on it and invoke the lambda
+                // 4.2 call the factory method, create lambda expression on it and invoke the lambda
                 // to obtain the desired IExceptionalCondition service, which would be stored
                 // in the exceptionCondition variable
                 Expression.Assign(
@@ -165,7 +162,7 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                     )
                 ),
 
-                // evaluate the condition with the input parameters by calling its IsValid method
+                // 4.3 evaluate the condition with the input parameters by calling its IsValid method
                 // store the result in the isValidCondition local variable
                 Expression.Assign(
                     isValidCondition,
@@ -181,7 +178,7 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                     )
                 ),
 
-                // flip the proposition validity if there is negation
+                // 4.4 flip the proposition validity if there is negation
                 Expression.IfThen(
                     negationExpression,
                     Expression.Assign(
@@ -190,17 +187,17 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                     )
                 ),
 
-                // 2. apply the proposition to validation rule with the appropriate connector            
+                // 4.5 apply the proposition to validation rule with the appropriate connector            
                 Expression.IfThenElse(
                     Expression.Constant(condition.HasOr),
                     Expression.OrAssign(validationVariable, isValidCondition),
                     Expression.AndAssign(validationVariable, isValidCondition)
                 ),
 
-                // test validationVariable to detect if it has changed to false,
+                // 4.6 test validationVariable to detect if it has changed to false,
                 // if so we have encountered the first invalid proposition
                 Expression.IfThen(
-                    // the condition for the encounter of the first invalid proposition
+                    // 4.6.1 the condition for the encounter of the first invalid proposition
                     Expression.And(
                         Expression.Equal(
                             exceptionVariable,
@@ -209,7 +206,7 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                         Expression.IsFalse(validationVariable)
                     ),
 
-                    // when the first invalid proposition is detected create an exception
+                    // 4.6.2 when the first invalid proposition is detected create an exception
                     // and store it to exception variable. Not the error message reflect
                     // whether or not the negation operator has been applied
                     Expression.Assign(
@@ -234,13 +231,13 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
                     )
                 ),
 
-                // make sure the returned value is of Exception Type
+                // 4.7 make sure the returned value is of Exception Type
                 exceptionVariable
 
             // end of lambda body block
             );
 
-            // create step's lambda
+            // 5. create step's lambda
             return Expression.Lambda<Func<MethodInfo, object?[], Exception?>>(
                 conditionInnerLambdaBody, methodParameter, argumentsParameter)!;
 

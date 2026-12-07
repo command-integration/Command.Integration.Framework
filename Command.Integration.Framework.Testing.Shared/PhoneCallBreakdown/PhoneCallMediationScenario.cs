@@ -13,10 +13,13 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.Bridge.ClientBridge.Implementation;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
@@ -24,11 +27,19 @@ using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
 using Command.Integration.Environment;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Extensions;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
 using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine;
 using Command.Integration.StateMachine.Extensions;
 using Command.Integration.StateMachine.FiniteStateMachine;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.Extensions;
+using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
@@ -45,26 +56,68 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
         
         public PhoneCallMediationScenario()
         {
-            _session = new ExecutionSession(
-                services =>
+            _session = ExecutionSessionBuilder.Create()
+                .AddServicePool<IClientBridge, ClientBridge>(
+                    5, (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is ClientBridgeConfiguration)
+                .AddServicePool<IServiceBridge, ServiceBridge>(
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is WorkflowConfigurationData)
+                .AddServicePool<IInterceptionGateway, InterceptionGateway>(
+                    5,
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnInterceptionGatewayDiscovered,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.InterceptionGatewayDiscovered,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is InterceptionGatewaySetting)
+                .AddServicePool<IServiceBridgeTerminal>(
+                    1, sp => [
+                        (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
+                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>())
+                    ])
+                .RegisterSessionServices(services =>
                 {
-                    services.AddIntegrationCoreServices();
-                    services.AddCoreDataContextServices();
-                    services.AddCoreBridgeBuilderServices();
-                    services.AddCoreBridgeServices();
-                    services.AddWorkflowServices();
-                    services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
-                    services.AddCoreCallbackCoordinationServices();
-                    services.AddStateMachineServices();
-                    services.AddSingleton<TransitionObserver>();
-                    services.AddKeyedSingleton<
-                        IServiceBridgeTerminal, PhoneCallTerminal>("PhoneCall");
-                }, 2, new(typeof(IBridgeBuilder)), 
-                new(typeof(INameService)), new(typeof(IServiceBridge)), 
-                new(typeof(IDataChannel<FSMInput>)), new(typeof(ICommandClock)), 
-                new(typeof(IStoredSettings<Type>)), new(typeof(TransitionObserver)),
-                new(typeof(IStateMachine)), new(typeof(ICallbackCoordinator)), 
-                new(typeof(ICallbackCoordinatorInternal)));
+                    services.AddIntegrationCoreServices()
+                        .AddCoreDataContextServices()
+                        .AddCoreBridgeBuilderServices()
+                        .AddCoreBridgeServices()
+                        .AddTransient<ClientBridge>()
+                        .AddCoreCallbackCoordinationServices()
+                        .AddStateMachineServices()
+                        .AddWorkflowServices()
+                        .AddSingleton<ServiceBridge>()
+                        .AddExceptionalConditionServices()
+                        .AddEnvironment()
+                        .AddTransient<InterceptionGateway>();
+                }).AddSessionFacades([typeof(TransitionObserver)])
+
+                    .ApplyConfigurationAction(s =>
+                    {
+                        s.GetRequiredService<IConfiguration>()
+                            .Configure();
+                    })
+            .Build();
 
             // computing protocolId
             var nameService = _session.GetRequiredService<INameService>();
@@ -99,8 +152,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
             var purpose = (string)_phoneCallPayload[2];
             var protocolId = (string)_phoneCallPayload[3];
             var clientId = (string)_phoneCallPayload[4];
-            _bridge = _session.GetModule<IClientBridge>(
-                clientId, protocolId, purpose);
+            _bridge = _session.GetModule<IClientBridge>(clientId, protocolId);
         }
 
         public void Execute()
@@ -133,7 +185,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
 
         public void Dispose()
         {
-            _session.Dispose();
+            //_session.Dispose();
         }
     }
 }

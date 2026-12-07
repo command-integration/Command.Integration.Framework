@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.Data;
@@ -27,11 +28,10 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         : IServiceBridge, IConfigurable
  
     {
-        public string? CurrentProtocol => context.GetCurrentProtocol();
+        public string? Protocol => context.GetCurrentProtocol();
 
         public FSMOutput Process(IDataChannel<FSMInput> channel)
         {
-
             //// check the provided channel is valid
             //ErrorManagementExtension.Create()
             //    .When(() => channel == null || channel!.Count == 0)
@@ -71,7 +71,6 @@ namespace Command.Integration.Workflow.Bridge.Implementation
                     return fsmOutput;
                 }
             }
-
 
             // At this (only at this point) we have arrived at a terminal state
             var terminalObject = terminalHandler.CreateTerminalState(
@@ -181,6 +180,11 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             context.SetResource(
                 BridgeHelpers
                 .CreateMapper(inverseMap));
+        }
+
+        public void Reset()
+        {
+            context.Reset();
         }
     }
 }

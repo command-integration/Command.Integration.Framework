@@ -34,6 +34,11 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
             }
         }
 
+        public bool IsCoherent(object?[] payload)
+        {
+            return true;
+        }
+
         public void Unsubscribe(MethodCallExpression callbackMethod)
         {
             _target = null;

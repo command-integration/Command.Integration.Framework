@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core.Bridge;
 using Command.Integration.Workflow.Bridge;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,9 +26,10 @@ namespace Command.Integration.Workflow.Extensions
         public static IServiceCollection AddWorkflowServices(
             this IServiceCollection services)
         {
+            services.AddSingleton<IServiceBridge, ServiceBridge>();
+            services.AddSingleton<IServiceBridgeContext, ServiceBridgeContext>();
             services.AddTransient<IFSMInputHandler, FSMInputHandler>();
             services.AddTransient<ITerminationHandler, TerminationHandler>();
-            services.AddSingleton<IServiceBridgeContext, ServiceBridgeContext>();
             return services;
         }
     }

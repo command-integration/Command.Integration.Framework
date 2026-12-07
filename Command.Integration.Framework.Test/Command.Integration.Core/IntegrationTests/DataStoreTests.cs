@@ -37,7 +37,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
             services.AddCoreDataContextServices();
             services.AddCoreDataStoreServices();
             services.AddCoreProxyServices();
-            services.AddValidationEnvironment();
+            services.AddEnvironment();
         }
 
         protected override void ReplaceServices(ServiceCollection services)

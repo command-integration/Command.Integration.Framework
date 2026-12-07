@@ -23,6 +23,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.ClientBridge
 {
     public interface IClientBridgeContext
+        : IModuleContext
     {
         ICommandClock GetCommandClock();
         IServiceBridge GetServiceBridge();
@@ -46,6 +47,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge
         void AddProxy(Type stateType, object proxy);
         void RemoveAllProxies();
         IDataChannel<FSMInput> GetChannel();
-        string GetProtocol();
+        string? GetProtocol();
+        void Reset();
     }
 }

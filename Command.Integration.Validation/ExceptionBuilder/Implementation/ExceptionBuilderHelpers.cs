@@ -1,4 +1,5 @@
-﻿using Command.Integration.Core.Exceptions;
+﻿using Command.Integration.Core;
+using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Command.Integration.Validation.ExceptionBuilder;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,26 +22,14 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     public static class ExceptionBuilderHelpers
     {
-
         public static IExceptionalCondition<TException> GetExceptionCondition<TException>(
-            IExceptionBuilderContext exceptionBuilderContext,
+            IExceptionBuilderContext context,
             string conditionId)
             where TException : Exception
         {
-            
-            IExceptionalConditionBuilderContext exceptionalConditionBuilderContext =
-                exceptionBuilderContext.GetExceptionalConditionBuilderContext();
-            IExceptionalCondition<TException>? exceptionalCondition = exceptionalConditionBuilderContext
-                .GetExceptionalCondition<TException>(conditionId);
-            if(exceptionalCondition is null)
-            {
-                IExceptionalConditionFactory<TException> conditionFactory = exceptionalConditionBuilderContext
-                    .GetExceptionalConditionFactory<TException>();
-                exceptionalCondition = conditionFactory.Create(conditionId);
-                exceptionalConditionBuilderContext.AddExceptionalCondition(
-                    conditionId, exceptionalCondition);
-            }
-            return exceptionalCondition;
+            var proposition = context.GetExceptionalCondition<TException>(conditionId);
+
+            return proposition;
         }
 
         private static string Message<TException>(IExceptionalCondition<TException> condition)

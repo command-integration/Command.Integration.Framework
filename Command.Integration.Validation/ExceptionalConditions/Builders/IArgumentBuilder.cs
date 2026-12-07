@@ -14,15 +14,27 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IArgumentBuilder
     {
         IArgumentBuilder Argument<TParameter>(TParameter? comparisonValue);
-        IArgumentBuilder Argument<TData, TParameter>(
-            Expression<Func<TData, TParameter?>> stateArgumentSelector,
-            TData stateData);
-        string Build(Type openImplementationType);
+        IArgumentBuilder Argument(object? comparisonValue);
+        IArgumentBuilder Argument<TSourceModule, TParameter>(
+            Expression<Func<TSourceModule, Func<TParameter?>>> stateArgumentSelector)
+            where TSourceModule : class;
+        IArgumentBuilder Argument(
+            Type sourceModuleType, MethodInfo comparisonValueMethod);
+        IArgumentBuilder Argument<TSourceModule>(
+            Expression<Func<
+                TSourceModule, Func<MethodInfo, object?[]>>> predicateSelector,
+            string[] parameterNames)
+            where TSourceModule : class;
+        IArgumentBuilder Argument(
+            Type sourceModuleType, MethodInfo predicate, string[] parameterNames);
+        string Build(Type openImplementationType, Type exceptionType);
+        void PreCompiledProposition(string conditionId);
     }
 }

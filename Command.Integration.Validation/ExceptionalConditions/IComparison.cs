@@ -23,8 +23,9 @@ namespace Command.Integration.Validation.ExceptionalConditions
     {
     }
 
-    public interface IComparison<TData,TParameter,TException>
-        : IExceptionalCondition<TException>
+    public interface IComparison<TSourceModule, TParameter, TException>
+    : IExceptionalCondition<TException>
+        where TSourceModule : class
         where TException : Exception
     {
     }

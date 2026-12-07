@@ -14,6 +14,7 @@
 //
 
 using Command.Integration.Core.DTO;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace Command.Integration.Core.Extensions
@@ -215,6 +216,15 @@ namespace Command.Integration.Core.Extensions
                 //    .Throw<ArgumentException>();
                 currentBreaker = string.Empty;
             }
+        }
+    }
+
+    public partial class StringExtensions
+    {
+        public static string StripMarkers(this string text)
+        {
+            var tiltedQuoteIndex = text.IndexOf('`');
+            return (tiltedQuoteIndex > -1) ? text[..tiltedQuoteIndex] : text;
         }
     }
 }

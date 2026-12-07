@@ -71,6 +71,8 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             var stateInverseMap = context.GetResource<Func<string,Type>>()!;
             object? terminalObject = null;
 
+
+
             IServiceBridgeTerminal serviceBridgeTerminal = context.GetBridgeTerminal();
             if (terminalState == typeof(void))
             {

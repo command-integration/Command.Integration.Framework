@@ -18,7 +18,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.Callback
 {
     public interface ICallbackCoordinator
-        : IModule
+        : IModule, IKernelService
     {
         void Subscribe<TEvent, TEventDelegate, TListener, TRoutingData>(
             Expression<Func<TEvent, TEventDelegate>> eventMethod,
@@ -51,5 +51,12 @@ namespace Command.Integration.Core.Bridge.Callback
         void Unsubscribe(
             MethodCallExpression callbackMethod);
         void Unsubscribe(object? listener);
+
+        bool IsCompatibleRoute(object?[] payload)
+        {
+            return payload.Length == 5 && payload[3] is MethodCallExpression
+                && (payload[3] as MethodCallExpression)!.Method
+                .ReturnType == payload[4]!.GetType();
+        }
     }
 }

@@ -40,7 +40,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.UnitTests.
             Services.AddCoreCallbackCoordinationServices();
             Services.AddCoreBridgeServices();
             Services.AddWorkflowServices();
-            Services.AddValidationEnvironment();
+            Services.AddEnvironment();
             Services.AddKeyedTransient<IDomainElement, OnNameChanged>(typeof(OnNameChanged));
         }
     }

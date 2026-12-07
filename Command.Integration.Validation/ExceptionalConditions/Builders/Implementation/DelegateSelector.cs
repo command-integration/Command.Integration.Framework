@@ -14,9 +14,8 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Validation.ExceptionalConditions;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
 namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class DelegateSelector(IExceptionalConditionBuilderContext context)
@@ -31,5 +30,13 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
             handler.On(context, delegateSelector.SelectMethodExpression());
             return context.GetParameterSelector();
         }
+
+        public IParameterSelector On(MethodInfo method)
+        {
+            IOnHandler handler = context.GetOnHandler();
+            handler.On(context, method);
+            return context.GetParameterSelector();
+        }
+
     }
 }

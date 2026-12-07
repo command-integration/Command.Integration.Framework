@@ -1,0 +1,277 @@
+using Castle.Components.DictionaryAdapter.Xml;
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.DTO;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
+using Command.Integration.Environment.Pool.Implementation;
+using Command.Integration.Environment.Utility;
+using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Sessions;
+
+public sealed class ExecutionSessionBuilder
+{
+    private readonly List<PoolDescriptor> _poolDescriptors = [];
+    private readonly List<Action<ExecutionSession>> _configurationActions = [];
+    private Type[]? _sessionModuleFacades;
+    private Action<IServiceCollection>? _serviceRegistryAction;
+    private ExecutionSessionBuilder()
+    {
+    }
+
+    public static ExecutionSessionBuilder Create()
+    {
+        return new ExecutionSessionBuilder();
+    }
+
+    public ExecutionSessionBuilder RegisterSessionServices(Action<IServiceCollection> serviceRegistryAction)
+    {
+        _serviceRegistryAction = serviceRegistryAction;
+        return this;
+    }
+
+    private PooledElement<TService> PoolElementFactory<TService, TImplementation>(
+        IServiceProvider serviceProvider,
+        Func<IServiceProvider, PooledElement<TService>> outSideSource)
+        where TImplementation : class, IConfigurable
+        where TService : class
+    {
+        bool isEnvelopedService = EnvelopeProxyFactoryRegistry.TryGetFactory(typeof(TService), out _);
+        if (isEnvelopedService)
+        {
+            return new PooledElement<TService>(
+                serviceProvider.GetRequiredService<TImplementation>(),
+                serviceProvider.GetRequiredService<TService>());
+        }
+        return outSideSource(serviceProvider);
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService>(
+        int nInstances,
+        Func<IServiceProvider, (object key, TService implementation)[]> instancesFactory)
+        where TService : class
+    {
+        _poolDescriptors.Add(CreatePoolDescriptor(
+            nInstances, instancesFactory));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService, TImplementation>(
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        _poolDescriptors.Add(new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            1,
+            CreatePoolFactory<TService,TImplementation>(
+                subscription,settingFilter)));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService, TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        _poolDescriptors.Add(new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            initialCapacity,
+            CreatePoolFactory<TService, TImplementation>(
+                initialCapacity, subscription, settingFilter)));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddSessionFacades(Type[] serviceTypes)
+    {
+        _sessionModuleFacades = serviceTypes;
+        return this;
+    }
+
+    public ExecutionSessionBuilder ApplyConfigurationAction(
+        Action<ExecutionSession> configurtionAction)
+    {
+        _configurationActions.Add(configurtionAction);
+        return this;
+    }
+
+    public ExecutionSession Build()
+    {
+        // 1. Get configuration catalog;
+        var cachedCatalog = DomainConfigurationScanner.ScanAppDomain();
+
+        // 2. Identify the set of proxies required to apply the configured
+        // interception actions
+        Dictionary<Type, ConstructorInfo> proxyConstructors = GetProxyConstructors();
+
+        // 3. Instantiate an ExecutionSession
+        var session = new ExecutionSession(
+            proxyConstructors,
+            cachedCatalog.ExceptionalConditions,
+            _serviceRegistryAction!,
+            _poolDescriptors);
+
+        // 4. Run each of the configuration actions
+        foreach (var configurationAction in _configurationActions)
+        {
+            configurationAction(session);
+        }
+
+        // 5. Initialize the session so that all required services are resolved and
+        // ready for the warm execution cascade
+
+        session.Initialize(_sessionModuleFacades!);
+        // 4. Register any remaining proxy factories.
+        // NOTE: this can be done only interception gateway pool have been populated
+        // through configuration events generated by the execution of configuration
+        // actions.
+        //DomainConfigurationScanner.RegisterProxyFactories();
+
+        return session;
+    }
+
+    private static Dictionary<Type, ConstructorInfo> GetProxyConstructors()
+    {
+        DiscoveredInterceptionCatalog cachedCatalog = DomainConfigurationScanner.ScanAppDomain();
+        return cachedCatalog.GetRequiredProxies()
+            .SelectMany(kvp => kvp.Value.Select(
+                d => KeyValuePair.Create(d.ModuleType, d.ProxyConstructor)))
+            .Distinct()
+            .ToDictionary();
+    }
+
+    public PoolDescriptor CreatePoolDescriptor<TService>(
+        int nInstances,
+        Func<IServiceProvider,(object key, TService service)[]> instancesFactory)
+        where TService : class
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(object),
+            nInstances,
+            sp => new ServicePool<object,TService>([
+                ..instancesFactory(sp).Select( ks => 
+                    (
+                        key: new SessionLeaseKey(typeof(TService),ks.key),
+                        service: new PooledElement<TService>(
+                            null,
+                            ks.service)
+                    ))
+            ]));
+    } 
+
+    public PoolDescriptor CreatePoolDescriptor<TService,TImplementation>(
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter,
+        Func<IServiceProvider, IServicePool> factory)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            1, CreatePoolFactory<TService, TImplementation>(
+                subscription, settingFilter));
+    }
+
+    public PoolDescriptor CreatePoolDescriptor<TService,TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter,
+        Func<IServiceProvider, IServicePool> factory)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            initialCapacity, 
+            CreatePoolFactory<TService, TImplementation>(
+                initialCapacity, subscription, settingFilter));
+    }
+
+    private Func<IServiceProvider, IServicePool> CreatePoolFactory<TService, TImplementation>(
+    Action<ICallbackCoordinator, IServicePool> subscription,
+    Func<ConfigurationSetting, bool> filter)
+    where TService : class
+    where TImplementation : class, IConfigurable
+    {
+        return (sp) =>
+        {
+            var cbCoordinator = sp.GetRequiredService<ICallbackCoordinator>();
+            var pooledElements = CreatePoolElement<TService,TImplementation>(sp,1);
+            IServicePool pool = new ServicePool<string, TService>(
+                pooledElements[0],
+                cbCoordinator,
+                filter);
+            subscription(cbCoordinator, pool);
+            return pool;
+        };
+    }
+
+    private Func<IServiceProvider, IServicePool> CreatePoolFactory<TService,TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> filter)
+        where TService : class
+        where TImplementation: class, IConfigurable
+    {
+        return (sp) =>
+        {
+            var cbCoordinator = sp.GetRequiredService<ICallbackCoordinator>();
+            var poolElements = CreatePoolElement<TService, TImplementation>(sp, initialCapacity);
+            IServicePool pool = new ServicePool<string, TService>(
+                poolElements,
+                cbCoordinator,
+                filter);
+            subscription(cbCoordinator, pool);
+            return pool;
+        };
+    }
+
+    private static PooledElement<TService>[] CreatePoolElement<TService,TImplementation>(
+        IServiceProvider serviceProvider, int initialCapacity)
+        where TService : class
+        where TImplementation: class, IConfigurable
+    {
+        EnvelopeProxyFactoryRegistry.TryGetFactory(typeof(TService), out var proxyFactory); 
+        return [.. Enumerable.Range(0, initialCapacity).Select(_ =>
+        {
+            TImplementation rawInstance = serviceProvider.GetRequiredService<TImplementation>();
+            TService exposedInstance;
+            if (typeof(TService).IsInterface &&
+                typeof(TImplementation) is not null &&
+                !typeof(IKernelService).IsAssignableFrom(typeof(TService)) &&
+                GetProxyConstructors().TryGetValue(typeof(TService), out var proxyConstructor))
+            {
+                var interceptionGateway = serviceProvider.GetRequiredService<IInterceptionGateway>();
+
+                if (proxyFactory is not null)
+                {
+                    exposedInstance = (TService)proxyFactory(rawInstance, interceptionGateway);
+                }
+                else
+                {
+                    var envelopeFactory = ConfigurationHelpers.CreateEnvelopeProxy(
+                        typeof(TService), proxyConstructor, typeof(TImplementation));
+                    exposedInstance = (TService)envelopeFactory(serviceProvider);
+                }
+            }
+            else
+            {
+                exposedInstance = (TService)(IConfigurable)rawInstance;
+            }
+            return new PooledElement<TService>(rawInstance, exposedInstance);
+        })];
+    }
+}

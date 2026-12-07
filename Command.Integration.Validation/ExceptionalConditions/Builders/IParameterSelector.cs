@@ -20,6 +20,5 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders
     public interface IParameterSelector
     {
         IArgumentBuilder WithParameter(string parameterName);
-        string Build(Type openImplementationType);
     }
 }

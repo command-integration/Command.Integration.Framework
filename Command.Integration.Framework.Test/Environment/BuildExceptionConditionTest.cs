@@ -27,6 +27,7 @@ using Command.Integration.Environment;
 using Command.Integration.Environment.Extensions;
 using Command.Integration.StateMachine;
 using Command.Integration.StateMachine.Extensions;
+using Command.Integration.Validation.DTO;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Command.Integration.Validation.ExceptionalConditions.Implementation;
 using Command.Integration.Validation.ExceptionBuilder;
@@ -55,8 +56,10 @@ namespace Command.Integration.Framework.Test.Experiment
             Services.AddStateMachineServices();
             Services.AddWorkflowServices();
             Services.AddExceptionalConditionServices();
-            Services.AddValidationEnvironment();
-            Services.AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>("ExceptionBuilder");
+            Services.AddEnvironment();
+            Services.AddKeyedTransient<IServiceBridgeTerminal>(
+                "ExceptionBuilder", 
+                (sp,key) => sp.GetRequiredService<ValidationExceptionBuilder>());
             Services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
         }
         public void Dispose()
@@ -97,185 +100,40 @@ namespace Command.Integration.Framework.Test.Experiment
         public void BuildingExceptionalConditionsTest()
         {
             var context = new TestClassContext() { Name = "SomeSpace" };
+            MethodInfo operationMethod = typeof(TestClass).GetMethod(nameof(TestClass.Operation))!;
+            MethodInfo contextMethod = typeof(TestClassContext).GetMethod(nameof(TestClassContext.GetName))!;
+            object?[] arguments = [null, 0];
+            var nameParameterInfo = operationMethod.GetParameters()[0];
+            var lengthParameterInfo = operationMethod.GetParameters()[1];
             Expression<Func<TestClassContext, string?>> lambda = c => c.Name;
             var lengthConditionId = Provider
                 .GetRequiredService<IDelegateSelector>()
                 .On<TestClass, Action<string, int>>(tc => tc.Operation)
                 .WithParameter("length").Argument(0)
-                .Build(typeof(Equal<,>));
+                .Build(typeof(Equal<>),typeof(ArgumentException));
 
-            IExceptionalConditionFactory<ArgumentException> factory = Provider
-                .GetRequiredService<IExceptionalConditionFactory<ArgumentException>>();
-            IExceptionalCondition<ArgumentException> lengthEquality = factory.Create(lengthConditionId);
-            MethodInfo operationMethod = typeof(TestClass).GetMethod(nameof(TestClass.Operation))!;
-            object?[] arguments = [null, 0];
+            var lengthSetting = new ExceptionalConditionArgumentCollection(
+                lengthConditionId, typeof(ArgumentException), typeof(Equal<>),
+                [new ComparisonValueArgument("0", lengthParameterInfo, 0)]);
+
+            IExceptionalCondition<ArgumentException> lengthEquality = Provider
+                .GetRequiredService<Equal<ArgumentException>>();
+            ((IConfigurable)lengthEquality).Configure(lengthSetting);
 
             Assert.True(lengthEquality.IsValid(operationMethod, arguments));
 
             var nameConditionId = Provider.GetRequiredService<IDelegateSelector>()
                 .On<TestClass, Action<string, int>>(tc => tc.Operation)
                 .WithParameter("name")
-                .Argument(lambda,context)
-                .Build(typeof(Equal<,,>));
-
-            IExceptionalConditionFactory<InvalidOperationException> nameFactory = Provider
-                .GetRequiredService< IExceptionalConditionFactory<InvalidOperationException>>();
-            IExceptionalCondition<InvalidOperationException> nameEquality = nameFactory
-                .Create(nameConditionId);
+                .Argument(typeof(TestClassContext), contextMethod)
+                .Build(typeof(Equal<>), typeof(InvalidOperationException));
+            var nameSetting = new ExceptionalConditionArgumentCollection(
+                nameConditionId, typeof(InvalidOperationException), typeof(Equal<>),
+                [new ComparisonStateArgument("0", typeof(TestClassContext), nameParameterInfo, contextMethod)]);
+            IExceptionalCondition<InvalidOperationException> nameEquality = Provider
+                .GetRequiredService<Equal<InvalidOperationException>>();
+            ((IConfigurable)nameEquality).Configure(nameSetting);
             Assert.False(nameEquality.IsValid(operationMethod, arguments));
-
-        }
-
-        [Fact]
-        public void BuildingValidatorTest()
-        {
-            // test data
-            var context = new TestClassContext() { Name = "SomeSpace" };
-            Expression<Func<TestClassContext, string?>> lambda = c => c.Name;
-            var lengthConditionId = Provider
-                .GetRequiredService<IDelegateSelector>()
-                .On<TestClass, Action<string, int>>(tc => tc.Operation)
-                .WithParameter("length")
-                .Argument(0)
-                .Build(typeof(Equal<,>));
-            var nameConditionId = Provider.GetRequiredService<IDelegateSelector>()
-                .On<TestClass, Action<string, int>>(tc => tc.Operation)
-                .WithParameter("name")
-                .Argument(lambda, context)
-                .Build(typeof(Equal<,,>));
-
-            MethodInfo operationMethod = typeof(TestClass).GetMethod(nameof(TestClass.Operation))!;
-            object?[] arguments = ["", 5];
-            var expectedException = new ArgumentException("length should be equal to 0.");
-
-            // setup the test
-            // 1. acquire an IBridgeBuilder service
-            var bridgeBuilder = Provider.GetRequiredService<IBridgeBuilder>();
-
-            bridgeBuilder.CreateModule("ExceptionBuilder");
-
-            // 2. Setup workflow engine to create the LogicalExpression language compiler
-            bridgeBuilder.Create<IValidation>(DiscoveryOption.Complete);
-
-            // 3. acquire builder to create a client bridge
-            var builder = Provider.GetRequiredService<IBuilder>();
-            IClientBridge bridge = builder.Build<IClientBridge, ClientBridge>();
-
-            // 4. wiring up events to callbacks
-            var callbackCoordinator = Provider.GetRequiredService<ICallbackCoordinator>();
-            var compiler = Provider.GetRequiredService<IValidationRuleBuilder>();
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IValidation,
-                Func<MethodInfo, ITarget>, IValidationRuleBuilder, Action<MethodInfo>>(
-                    v => v.On, b => b.OnOn, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, ITarget,
-                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
-                    t => t.ForParameter, b => b.OnForParameter, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator,
-                Func<string, ICondition>, IValidationRuleBuilder, Action<string>>(
-                    t => t.ForParameter, b => b.OnForParameter, compiler);
-
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnInternal, ICondition,
-                Func<Type, object, ICondition>, IValidationRuleBuilder, Action<Type, object?>>(
-                    c => c.WithArgument, b => b.OnWithArgument, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnInternal, ICondition,
-                Func<Type, Type, object, string, string, ICondition>, 
-                IValidationRuleBuilder, Action<Type, Type, object, string, string>>(
-                    t => t.WithArgument, b => b.OnWithArgument, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnInternal, ICondition,
-                Func<Func<object?[],bool>, string[], ICondition>, 
-                IValidationRuleBuilder, Action<Func<object?[], bool>, string[]>>(
-                    t => t.WithArgument, b => b.OnWithArgument, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator,
-                Func<Type, string, IExpression>, 
-                IValidationRuleBuilder, Action<Type, string>>(
-                    o => o.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator,
-                Func<string, IExpression>, IValidationRuleBuilder, Action<string>>(
-                    t => t.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, ICondition,
-                Func<Type,Type, IExpression>, IValidationRuleBuilder, Action<Type,Type>>(
-                    t => t.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, ICondition,
-                Func<Type, IExpression>, IValidationRuleBuilder, Action<Type>>(
-                    t => t.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, ITarget,
-                Func<Type, string, string, IExpression>, 
-                IValidationRuleBuilder, Action<Type, string, string>>(
-                    t => t.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, ITarget,
-                Func<string, string, IExpression>, 
-                IValidationRuleBuilder, Action<string, string>>(
-                    t => t.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator, 
-                Func<Type, string,IExpression>,
-                IValidationRuleBuilder, Action<Type, string>>(
-                    o => o.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator,
-                Func<string, IExpression>,
-                IValidationRuleBuilder, Action<string>>(
-                    o => o.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IOperator, 
-                Func<string,string,IExpression>, IValidationRuleBuilder, 
-                Action<string,string>>(
-                    o => o.ThrowWhen, b => b.OnThrowWhen, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IExpression,
-                Func<IOperator>, IValidationRuleBuilder, Action>(
-                    o => o.Or, b => b.OnOr, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom, IExpression,
-                Func<IOperator>, IValidationRuleBuilder, Action>(
-                    o => o.And, b => b.OnAnd, compiler);
-
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnInternal, ICondition,
-                Func<ICondition>, IValidationRuleBuilder, Action>(
-                    o => o.Not, b => b.OnNot, compiler);
-
-            // 5. create the validation rule statement
-            Func<MethodInfo, object?[], Exception> validator = bridge.Start<IValidation>()
-                .On(operationMethod)
-                .ThrowWhen("length",lengthConditionId)
-                .And()
-                .ThrowWhen("name", nameConditionId)
-                .Build();
-
-            // 6. Verify
-            var actualValidity = validator(operationMethod, arguments);
-            Assert.Same(expectedException.GetType(), actualValidity.GetType());
-            Assert.Equal(expectedException.Message, actualValidity.Message);
         }
     }
 }

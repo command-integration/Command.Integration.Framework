@@ -19,7 +19,7 @@ using System.Reflection;
 
 namespace Command.Integration.Core.NameService.Implementation
 {
-    internal class NameServiceFacade() 
+    public class NameServiceFaçade() 
         : INameService
     {
         public string CreateName(Type type)

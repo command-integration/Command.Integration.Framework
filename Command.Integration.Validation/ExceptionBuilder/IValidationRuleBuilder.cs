@@ -20,14 +20,11 @@ namespace Command.Integration.Validation.ExceptionBuilder
     {
         void OnOn(MethodInfo method);
         void OnForParameter(string parameterName);
-        void OnWithArgument(Type argumentType, object? argument);
-        void OnWithArgument(
-            Type stateType, Type argumentType,
-            object state, string stateDelegateName,
-            string stateArgumentPath);
-        void OnWithArgument(
-            Func<object?[], bool> predicate,
+        void OnWithArgument(object? comparisonValue);
+        void OnWithArgument(Type sourceModuleType, MethodInfo predicateMethod,
             string[] parameterNames);
+        void OnWithArgument(
+            Type sourceModuleType, MethodInfo comparisonValueMethod);
         void OnAnd();
         void OnNot();
         void OnOr();
@@ -38,5 +35,6 @@ namespace Command.Integration.Validation.ExceptionBuilder
         void OnThrowWhen(Type exception, string parameterName, string conditionId);
         void OnThrowWhen(string parameterName, string conditionId);
         void Subscribe();
+        void Clear();
     }
 }

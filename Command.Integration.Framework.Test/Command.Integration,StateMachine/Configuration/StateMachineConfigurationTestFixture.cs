@@ -38,7 +38,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Co
                 .AddCoreBridgeServices()
                 .AddCoreCallbackCoordinationServices()
                 .AddWorkflowServices()
-                .AddValidationEnvironment();
+                .AddEnvironment();
         }
     }
 }

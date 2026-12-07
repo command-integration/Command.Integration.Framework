@@ -178,15 +178,18 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         public WorkflowConfigurationData GetWorkflowConfigurationData()
         {
+            var nameService = GetNameService();
             var settings = context.GetStoredSettings<Type>();
+            var moduleName = settings.GetSetting<string, string>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.ModuleName))!;
+            var startState = settings.GetSetting<string, Type>(context,
+                    typeof(WorkflowConfigurationData),
+                    nameof(WorkflowConfigurationData.StartState))!;
+            var nonTerminals = GetAllNonTerminalStates();
+            var protocolId = nameService.CreateName(startState, nonTerminals);
             var workflowData = new WorkflowConfigurationData(
-                settings.GetSetting<string, string>(context,
-                    typeof(WorkflowConfigurationData),
-                    nameof(WorkflowConfigurationData.ModuleName))!,
-                settings.GetSetting<string, Type>(context,
-                    typeof(WorkflowConfigurationData),
-                    nameof(WorkflowConfigurationData.StartState))!,
-                GetAllNonTerminalStates(),
+                protocolId, moduleName, startState, nonTerminals,
                 GetAllTerminalStates(),
                 GetAllTriggers(),
                 [..settings.GetAllSettings<string,StateConfigurationData>(context)
@@ -218,6 +221,11 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
         public ICallbackCoordinatorInternal GetCallbackCoordinatorInternal()
         {
             return environment.GetModule<ICallbackCoordinatorInternal>();
+        }
+
+        public void Reset()
+        {
+            context.Reset();
         }
     }
 }

@@ -13,151 +13,113 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge;
+using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
-using Command.Integration.Core.Bridge.Callback.Implementation;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.Bridge.ClientBridge.Implementation;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.Context;
+using Command.Integration.Core.Data;
+using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Core.Time;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Extensions;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
+using Command.Integration.Environment.Pool.Implementation;
+using Command.Integration.Environment.Sessions;
 using Command.Integration.Environment.TelephoneCallProtocolServices;
-using Command.Integration.StateMachine;
-using Command.Integration.StateMachine.EventBase;
+using Command.Integration.StateMachine.Extensions;
 using Command.Integration.StateMachine.FiniteStateMachine;
+using Command.Integration.Validation.ExceptionBuilder;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.Extensions;
+using Command.Integration.Workflow.Bridge.Implementation;
+using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallBackCoordinator
 {
     public class PhoneCallbackCoordinatorScenario : IDisposable
     {
-        private readonly (MethodCallExpression methodCall, object?[] payload)[] _phoneCallTestData;
-        private readonly ExecutionSessionSimulator _session;
-        private void WireServiceBridgeEvents()
-        {
-            var callbackCoordinator = _session.GetRequiredService<ICallbackCoordinator>();
-            var nameService = _session.GetRequiredService<INameService>();
-            var observer = _session.GetRequiredService<TransitionObserver>();
-            var routerMethod = ((Expression<Func<IStateEventRouter, Func<Type>>>)
-                (e => e.Route)).SelectMethodExpression();
-
-            //  subscribe observer.Log method as an OnTransitionCompleted event handler
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnTransitionCompleted,
-                Action<MethodCallExpression>, TransitionObserver>(
-                    e => e.TransitionCompleted,
-                    d => d.Log,
-                    observer);
-
-            //  subscribe observer.OnDialed as IRinging state OnEntryFrom event handler
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnEntryFrom,
-                IOffHook, Func<string, IRinging>, TransitionObserver, Action<string>>(
-                    e => e.CallDialed,
-                    d => d.OnDialed,
-                    observer);
-
-            //  subscribe observer.StateCallTimer as IConnected state OnEntry event handler
-            callbackCoordinator.Subscribe<WorkflowDomain.OnEntry, Action, TransitionObserver, Type>(
-                e => e.Entry,
-                d => d.StartCallTimer,
-                observer,
-                routerMethod, typeof(IConnected));
-
-            //  subscribe observer.StopCallTimer as IConnected state OnExit event handler
-            callbackCoordinator.Subscribe<
-                WorkflowDomain.OnExit, Action, TransitionObserver, Type>(
-                e => e.Exit,
-                d => d.StopCallTimer,
-                observer,
-                routerMethod, typeof(IConnected));
-
-            callbackCoordinator.Subscribe<WorkflowDomain.OnInternal,
-                IConnected, Func<int, IConnected>, TransitionObserver, Action<int>>(
-                state => state.SetVolume, d => d.OnSetVolume, observer);
-
-            callbackCoordinator.Subscribe<WorkflowDomain.OnInternal,
-                IConnected, Func<IConnected>, TransitionObserver, Action>(
-                state => state.MuteMicrophone, d => d.OnMute, observer);
-
-            callbackCoordinator.Subscribe<WorkflowDomain.OnInternal,
-                IConnected, Func<IConnected>, TransitionObserver, Action>(
-                state => state.UnmuteMicrophone, d => d.OnUnmute, observer);
-        }
+        private readonly ExecutionSession _session;
 
         public PhoneCallbackCoordinatorScenario()
         {
-            _session = new ExecutionSessionSimulator(
-                services =>
+            _session = ExecutionSessionBuilder.Create()
+                .AddServicePool<IClientBridge, ClientBridge>(
+                    5, (cbCoordinator,servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting)=>setting is ClientBridgeConfiguration)
+                .AddServicePool<IServiceBridge, ServiceBridge>(
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is WorkflowConfigurationData)
+                .AddServicePool<IInterceptionGateway, InterceptionGateway>(
+                    5,
+                    (cbCoordinator,servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnInterceptionGatewayDiscovered,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.InterceptionGatewayDiscovered,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting)=>setting is InterceptionGatewaySetting)
+                .AddServicePool<IServiceBridgeTerminal>(
+                    1, sp => [
+                        (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
+                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>())
+                    ])
+                .RegisterSessionServices(services =>
                 {
-                    services.AddIntegrationCoreServices();
-                    services.AddCoreDataContextServices();
-                    services.AddCoreCallbackCoordinationServices();
-                    services.AddSingleton<TransitionObserver>();
-                    services.AddSingleton<ICallbackCoordinator,CallbackCoordinator>();
-                    services.AddSingleton<ICallbackCoordinatorInternal>(
-                        sp => (ICallbackCoordinatorInternal)sp.GetRequiredService<ICallbackCoordinator>());
-                }, new(typeof(ICommandClock)), new(typeof(INameService)), new(typeof(ICallbackCoordinator)), 
-                new(typeof(ICallbackCoordinatorInternal)), new(typeof(TransitionObserver)), 
-                new(typeof(IStoredSettings<Type>)));
+                    services.AddIntegrationCoreServices()
+                        .AddCoreDataContextServices()
+                        .AddCoreBridgeBuilderServices()
+                        .AddCoreBridgeServices()
+                        .AddTransient<ClientBridge>()
+                        .AddCoreCallbackCoordinationServices()
+                        .AddStateMachineServices()
+                        .AddWorkflowServices()
+                        .AddSingleton<ServiceBridge>()
+                        .AddExceptionalConditionServices()
+                        .AddEnvironment()
+                        .AddTransient<InterceptionGateway>();
+                }).AddSessionFacades([])
 
-            var callDialed = ((Expression<Func<IOffHook, Func<string, IRinging>>>)
-                (s => s.CallDialed)).SelectMethodExpression();
-            var enterConnected = typeof(StateEventHandlerBase).GetMethod(
-                nameof(StateEventHandlerBase.Entry))!.ToCallExpression(
-                typeof(WorkflowDomain.OnEntry));
-            var connected = ((Expression<Func<IRinging, Func<IConnected>>>)
-                (s => s.CallConnected)).SelectMethodExpression();
-            var setVolume = ((Expression<Func<IConnected, Func<int, IConnected>>>)
-                (s => s.SetVolume)).SelectMethodExpression();
-            var mute = ((Expression<Func<IConnected, Func<IConnected>>>)
-                (s => s.MuteMicrophone)).SelectMethodExpression();
-            var hold = ((Expression<Func<IConnected, Func<IOnHold>>>)
-                (s => s.PlaceOnHold)).SelectMethodExpression();
-            var takeOffHold = ((Expression<Func<IOnHold, Func<IConnected>>>)
-                (s => s.TakeOffHold)).SelectMethodExpression();
-            var unmute = ((Expression<Func<IConnected, Func<IConnected>>>)
-                (s => s.UnmuteMicrophone)).SelectMethodExpression();
-            var exitConnected = typeof(StateEventHandlerBase).GetMethod(
-                nameof(StateEventHandlerBase.Exit))!.ToCallExpression(
-                typeof(WorkflowDomain.OnExit));
-            var leftMessage = ((Expression<Func<IConnected, Func<IOffHook>>>)
-                (s => s.LeftMessage)).SelectMethodExpression();
-            var end = ((Expression<Func<IOffHook, Action>>)
-                (s => s.End)).SelectMethodExpression();
-            var router = new Router();
-            _phoneCallTestData = [
-                (methodCall:callDialed, payload: ["Callee"]),
-                (methodCall:WorkflowDomain.TransitionCompleted, payload: [callDialed]),
-                (methodCall:enterConnected, payload: [router]),
-                (methodCall:WorkflowDomain.TransitionCompleted, payload: [connected]),
-                (methodCall:setVolume, payload: [75]),
-                (methodCall:mute, payload: []),
-                (methodCall:WorkflowDomain.TransitionCompleted, payload: [hold]),
-                (methodCall:WorkflowDomain.TransitionCompleted, payload: [hold]),
-                (methodCall:unmute, payload: []),
-                (methodCall:exitConnected, payload: [router]),
-                (methodCall:WorkflowDomain.TransitionCompleted, payload: [leftMessage])
-            ];
-
+                    .ApplyConfigurationAction(s =>
+                    {
+                        s.GetRequiredService<IConfiguration>()
+                            .Configure();
+                    })
+            .Build();
         }
 
         public void Initialize() 
         {
-            WireServiceBridgeEvents();
         }
 
         public void Execute()
         {
-            var callbackCoordinatorInternal = _session
-                .GetRequiredService<ICallbackCoordinatorInternal>();
-            for (int i = 0; i < _phoneCallTestData.Length; i++)
-            {
-
-                callbackCoordinatorInternal!.Dispatch(
-                    _phoneCallTestData[i].methodCall,
-                    _phoneCallTestData[i].payload
-                );
-            }
         }
 
         public void Dispose()

@@ -44,7 +44,7 @@ namespace Command.Integration.Framework.Testing.Shared.TestFixtures
             Services.AddCoreCallbackCoordinationServices();
             Services.AddStateMachineServices();
             Services.AddWorkflowServices();
-            Services.AddValidationEnvironment();
+            Services.AddEnvironment();
             Services.AddSingleton<TransitionObserver>();
             Services.AddKeyedSingleton<IServiceBridgeTerminal, PhoneCallTerminal>("PhoneCall");
         }

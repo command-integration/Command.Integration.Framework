@@ -22,37 +22,56 @@ using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Implementation
 {
-    public class Coherent<TException>()
+    public class Coherent<TException>(IExceptionalConditionContext context)
         : IExceptionalCondition<TException>, IConfigurable
         where TException : Exception
     {
-        private PredicateArgument Argument { get; set; }
-        public string Message => $"Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
-                $"are inconsistent.";
-        public string NegativeMessage => $"Values of {string.Join(',', Argument.argumentNames.Select(a => $"'{a}'"))} " +
-                $"are consistent.";
+        private PredicateArgument Argument => (PredicateArgument)context.GetArguments()[0];
+        public string Message => context.GetMessage(typeof(Coherent<>));
+        public string NegativeMessage => context.GetNegativeMessage(typeof(Coherent<>));
+
+        public string? Protocol => context.GetConditionId();
 
         public void Configure(ConfigurationSetting settings)
         {
-            if (settings == null)
+            ArgumentNullException.ThrowIfNull(settings);
+            if (settings is ExceptionalConditionArgumentCollection arguments)
             {
-                throw new ArgumentNullException(nameof(settings));
-            }
-            if (settings is PredicateArgument argument)
-            {
-                Argument = argument;
+                if (arguments.OpenImplementationType.Equals(typeof(Equal<>))
+                    && arguments.Arguments.Count == 1
+                    && (arguments.Arguments[0] is PredicateArgument))
+                {
+                    var propositionState = new PropositionState(
+                        arguments.ConditionId, arguments.OpenImplementationType,
+                        arguments.ExceptionType, [.. arguments.Arguments],
+                        $"Values of {string.Join(',', Argument.argumentNames.Select(
+                            a => $"'{a}'"))} are inconsistent.",
+                        $"Values of {string.Join(',', Argument.argumentNames.Select(
+                            a => $"'{a}'"))} are consistent.");
+                    context.SetPropositionState(propositionState);
+                }
             }
             else
             {
                 throw new ArgumentException(
-                    $"{nameof(settings)} should be of {typeof(PredicateArgument).GetFullName()}");
+                    $"{nameof(settings)} should be of " +
+                    $"{typeof(ExceptionalConditionArgumentCollection).GetFullName()} " +
+                    $"with exactly one {nameof(PredicateArgument)} argument.");
             }
         }
 
         public bool IsValid(MethodInfo method, object?[] arguments)
         {
             var predicate = Argument.Predicate;
-            return predicate is not null && predicate(arguments);
+            var sourceModuleType = Argument.PredicateSource;
+            var sourceModule = context.GetStateModule(sourceModuleType);
+            var predicateFunction = SourceModuleCallCache.GetOrAdd(sourceModuleType, predicate);
+            return (bool)predicateFunction(sourceModule,arguments)!;
+        }
+
+        public void Reset()
+        {
+            context.Reset();
         }
     }
 }

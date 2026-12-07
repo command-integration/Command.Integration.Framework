@@ -13,13 +13,16 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core.Builder;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Core.Bridge.Callback
 {
     public interface ICallbackCoordinatorInternal
-        : IModule
+        : IModule, IKernelService
     {
+        bool IsCoherent(object?[] payload);
+
         void Dispatch(
             MethodCallExpression methodCall, object?[] payload);
     }

@@ -17,7 +17,6 @@ using Command.Integration.Core.Bridge.Builders;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
-using Command.Integration.Core.Utility;
 
 namespace Command.Integration.Core.Bridge.Builder.Implementation
 {
@@ -82,14 +81,35 @@ namespace Command.Integration.Core.Bridge.Builder.Implementation
 
         public void Build()
         {
-            var setting = context.GetWorkflowConfigurationData();
-            ICallbackCoordinatorInternal callbackCoordinator =  context.GetCallbackCoordinatorInternal();
+            // 1. Build the Workflow Configuration Data
+            var serviceBridgeSetting = context.GetWorkflowConfigurationData();
+            ICallbackCoordinatorInternal callbackCoordinator = context.GetCallbackCoordinatorInternal();
             var nameService = context.GetNameService();
-            var protocolId = nameService.CreateName(setting.StartState, setting.NonTerminalStates);
+            var protocolId = nameService.CreateName(serviceBridgeSetting.StartState, serviceBridgeSetting.NonTerminalStates);
             var configurationEvent = new ConfigurationDomain.OnConfigSettingReady();
+
+            // 2. Raise the configuration setting ready event with the Workflow
+            // Configuration data as its payload
             callbackCoordinator.Dispatch(
                 configurationEvent.EventMethod(),
-                [protocolId, setting]);
+                [protocolId, serviceBridgeSetting]);
+            
+            // 3. Preooare the Client Bridge Configuration data
+            var clientBridgeSetting = new ClientBridgeConfiguration(
+                protocolId, serviceBridgeSetting.ModuleName,
+                serviceBridgeSetting.TerminalStates, serviceBridgeSetting.NonTerminalStates,
+                serviceBridgeSetting.StartState, serviceBridgeSetting.Triggers,
+                serviceBridgeSetting.MaximumSequenceLength);
+
+            // 4. Raise the configuration setting ready event with the Client Bridge
+            // Configuration data as its payload
+            callbackCoordinator.Dispatch(
+                configurationEvent.EventMethod(),
+                [protocolId, clientBridgeSetting]);
+
+            // 5. we have no need for the underlying data, purge it in case the same instance is used
+            // for initialization of a bridge
+            context.Reset();
         }
     }
 }

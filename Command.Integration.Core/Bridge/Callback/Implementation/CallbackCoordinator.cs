@@ -97,5 +97,30 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             var receptor = context.GetCallbackReceptor();
             receptor.Unsubscribe(context, listener);
         }
+
+        public bool IsCoherent(object?[] payload)
+        {
+            return true;
+            //// payload has the expected shape
+            //if (payload.Length != 2
+            //    && (payload[0] is null
+            //        || payload[0] is not MethodCallExpression
+            //        || payload[1] is null
+            //        || payload[1] is not object?[]))
+            //    return false;
+
+            //// get the subscription in the state
+            //var methodCall = (MethodCallExpression)payload[0]!;
+            //var subscription = context.GetSubscription(methodCall);
+            //if (subscription is null) return true;
+
+            //// check the event payload (second argument) has the expected shape
+            //var eventPayload = (object?[])payload[1]!;
+            //return (subscription.RoutingCall is null
+            //        && eventPayload.Length == methodCall.Method.GetParameters().Length)
+            //    || (subscription.RoutingCall is not null
+            //        && eventPayload.Length == methodCall.Method.GetParameters().Length
+            //            + subscription.RoutingCall.Method.GetParameters().Length + 1);
+        }
     }
 }

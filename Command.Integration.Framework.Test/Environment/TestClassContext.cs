@@ -18,5 +18,9 @@ namespace Command.Integration.Framework.Test.Experiment
     class TestClassContext
     {
         public string Name { get; set; }
+        public string GetName()
+        {
+            return Name;
+        }
     }
 }

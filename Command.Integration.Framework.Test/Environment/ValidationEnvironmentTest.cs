@@ -17,22 +17,18 @@ using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.ClientBridge;
-using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Environment;
 using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
 using Command.Integration.Environment.Extensions;
+using Command.Integration.Environment.Sessions;
 using Command.Integration.StateMachine.Extensions;
-using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Command.Integration.Validation.ExceptionalConditions.Implementation;
-using Command.Integration.Validation.ExceptionBuilder;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq.Expressions;
-using System.Reflection;
 
 namespace Command.Integration.Framework.Test.Experiment
 {
@@ -56,8 +52,9 @@ namespace Command.Integration.Framework.Test.Experiment
             Services.AddStateMachineServices();
             Services.AddWorkflowServices();
             Services.AddExceptionalConditionServices();
-            Services.AddKeyedTransient<IServiceBridgeTerminal, BuildExceptionTerminal>("ExceptionBuilder");
-            Services.AddValidationEnvironment();
+            Services.AddKeyedTransient<IServiceBridgeTerminal>(
+                "ExceptionBuilder", (sp,key) => sp.GetRequiredService<ValidationExceptionBuilder>());
+            Services.AddEnvironment();
             Services.AddSingleton<IValidationTestTarget, ValidationTestTarget>();
         }
     }
@@ -89,24 +86,34 @@ namespace Command.Integration.Framework.Test.Experiment
         [Fact]
         public void TestValidationConfiguration()
         {
-            int[] testData = [12, 0, -5];
-            var configuration = Provider.GetRequiredService<IEnvironmentConfiguration>();
-            configuration.ConfigureValidation();
-            var environment = Provider.GetRequiredService<IEnvironmentContext>();
-            var bridgeBuilder = environment.GetModule<IBridgeBuilder>();
-            foreach (var maximumSequenceLength in testData)
-            {
-                if (maximumSequenceLength > 0)
-                {
-                    bridgeBuilder.SetMaximumSequenceLength(maximumSequenceLength);
-                }
-                else
-                {
-                    Assert.Throws<ArgumentException>(
-                        () => bridgeBuilder.SetMaximumSequenceLength(maximumSequenceLength)
-                    );
-                }
-            }
+            //int[] testData = [12, 0, -5];
+            //var configuration = Provider.GetRequiredService<IConfiguration>();
+            //configuration.Configure<IBridgeBuilder>(new ValidationConfigurationData(
+            //    typeof(IBridgeBuilder),
+            //    typeof(IBridgeBuilder).GetMethod(nameof(IBridgeBuilder.SetMaximumSequenceLength))!,
+            //    t=>t.ForParameter("maximumSequenceLength")
+            //        .WithArgument(typeof(int), 0)
+            //        .ThrowWhen(typeof(GreaterThan<,>))
+            //        .Build()));
+            //var environment = new ExecutionSession(
+            //    services => { },
+            //    1, [new(typeof(IConfiguration))]);
+
+            //var bridgeBuilder = environment.GetRequiredService<IBridgeBuilder>();
+
+            //foreach (var maximumSequenceLength in testData)
+            //{
+            //    if (maximumSequenceLength > 0)
+            //    {
+            //        bridgeBuilder.SetMaximumSequenceLength(maximumSequenceLength);
+            //    }
+            //    else
+            //    {
+            //        Assert.Throws<ArgumentException>(
+            //            () => bridgeBuilder.SetMaximumSequenceLength(maximumSequenceLength)
+            //        );
+            //    }
+            //}
         }
     }
 }

@@ -13,14 +13,25 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.Bridge.Callback;
-using Command.Integration.Core.Context;
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.Bridge.ClientBridge.Implementation;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
-using Command.Integration.Core.Time.Implementation;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Extensions;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
 using Command.Integration.Environment.TelephoneCallProtocolServices;
+using Command.Integration.StateMachine.Extensions;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.Extensions;
+using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
@@ -30,20 +41,71 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
     public class PhoneCallObserverScenario : IDisposable
     {
         private (Delegate callback, object?[] payload)[] _phoneCallTestData;
-        ExecutionSessionSimulator _session;
+        ExecutionSession _session;
         public PhoneCallObserverScenario()
         {
-            _session = new ExecutionSessionSimulator(
-                services =>
+            _session = ExecutionSessionBuilder.Create()
+                .AddServicePool<IClientBridge, ClientBridge>(
+                    5, (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is ClientBridgeConfiguration)
+                .AddServicePool<IServiceBridge, ServiceBridge>(
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is WorkflowConfigurationData)
+                .AddServicePool<IInterceptionGateway, InterceptionGateway>(
+                    5,
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnInterceptionGatewayDiscovered,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.InterceptionGatewayDiscovered,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is InterceptionGatewaySetting)
+                .AddServicePool<IServiceBridgeTerminal>(
+                    1, sp => [
+                        (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
+                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>())
+                    ])
+                .RegisterSessionServices(services =>
                 {
-                    services.AddIntegrationCoreServices();
-                    services.AddCoreDataContextServices();
-                    services.AddCoreCallbackCoordinationServices();
-                    services.AddSingleton<TransitionObserver>()
-                    .AddSingleton<ICommandClock,CommandClock>();
-                }, new(typeof(ICommandClock)), new(typeof(IContext)),
-                new(typeof(INameService)), new(typeof(ICallbackCoordinator)), new(typeof(TransitionObserver)),
-                new(typeof(IStoredSettings<Type>)));
+                    services.AddIntegrationCoreServices()
+                        .AddCoreDataContextServices()
+                        .AddCoreBridgeBuilderServices()
+                        .AddCoreBridgeServices()
+                        .AddTransient<ClientBridge>()
+                        .AddCoreCallbackCoordinationServices()
+                        .AddStateMachineServices()
+                        .AddWorkflowServices()
+                        .AddSingleton<ServiceBridge>()
+                        .AddExceptionalConditionServices()
+                        .AddEnvironment()
+                        .AddTransient<InterceptionGateway>();
+                }).AddSessionFacades([typeof(TransitionObserver)])
+
+                    .ApplyConfigurationAction(s =>
+                    {
+                        s.GetRequiredService<IConfiguration>()
+                            .Configure();
+                    })
+                .Build();
             _phoneCallTestData = CreateTestData();
         }
         public ICommandClock Clock => _session.GetRequiredService<ICommandClock>();
@@ -119,7 +181,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         {
             _session.GetRequiredService<TransitionObserver>()
                 .TransitionLog.Clear();
-            for(int i=0; i <_phoneCallTestData.Length; i++)
+            for (int i = 0; i < _phoneCallTestData.Length; i++)
             {
                 _phoneCallTestData[i].callback.DynamicInvoke(
                     _phoneCallTestData[i].payload);

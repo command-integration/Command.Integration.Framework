@@ -13,8 +13,10 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.DTO;
+using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Validation.DTO;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
@@ -23,6 +25,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IExceptionBuilderContext
+        : IModuleContext
     {
         ExceptionBuilderState GetExceptionBuilderState();
         void SetExceptionBuilderState(ExceptionBuilderState state);
@@ -30,14 +33,19 @@ namespace Command.Integration.Validation.ExceptionBuilder
         IOnNotHandler GetOnNotHandler();
         IOnOrHandler GetOnOrHandler();
         IOnThrowWhenHandler GetOnThrowWhenHandler();
-        IDelegateSelectorInternal GetDelegateSelector();
+        IDelegateSelector GetDelegateSelector();
+        IParameterSelector GetParameterSelector();
+        IArgumentBuilder GetArgumentBuilder();
         IExceptionBuildHandler GetBuildHandler();
         IOnForParameterHandler GetOnForParameterHander();
         IOnWithArgumentHandler GetOnWithArgumentHandler();
-        IExceptionalConditionBuilderContext GetExceptionalConditionBuilderContext();
+        IExceptionalCondition<TException> GetExceptionalCondition<TException>(
+            string conditionId) where TException : Exception;
         IOnOnHandler GetOnOnHandler();
         INameService GetNameService();
         IServiceScopeFactory GetScopeFactory();
         ICallbackCoordinator GetCallbackCoordinator();
+        string GetName();
+        void Clear();
     }
 }

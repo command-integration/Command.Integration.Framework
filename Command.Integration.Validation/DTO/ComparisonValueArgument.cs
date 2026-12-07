@@ -14,53 +14,52 @@
 //
 
 using Command.Integration.Core.DTO;
-using Command.Integration.Validation.ExceptionalConditions.Implementation;
 using System.Reflection;
 
 namespace Command.Integration.Validation.DTO
 {
-    public record ExceptionalConditionArgument(
-        string Identifier,
-        ValidationArgumentType ArgumentType,
-        Type OpenImplementationType) : ConfigurationSetting();
+    public record struct ExceptionalConditionKey(
+        string ConditionId,
+        Type ExceptionType
+    );
+
+    public record ExceptionalConditionArgumentCollection
+    (
+        string ConditionId,
+        Type ExceptionType,
+        Type OpenImplementationType,
+        IReadOnlyList<ExceptionalConditionArgument> Arguments
+    ) : ConfigurationSetting(ConditionId);
+
+    public abstract record ExceptionalConditionArgument(
+        string ArgumentId,
+        ValidationArgumentType ArgumentType);
+
     public record PredicateArgument
     (
-        string MethodCallName,
-        MethodInfo Method,
-        Func<object?[], bool> Predicate,
+        string ArgumentId,
+        Type PredicateSource,
+        MethodInfo Predicate,
         string[] argumentNames
     ) : ExceptionalConditionArgument(
-        MethodCallName,
-        ValidationArgumentType.Predicate,
-        typeof(Coherent<>));
-    public record ComparisonArgument(
-        string Identifier,
-        ParameterInfo Parameter,
-        ValidationArgumentType ArgumentType,
-        Type OpenImplementationType) : ExceptionalConditionArgument(
-            Identifier,
-            ArgumentType,
-            OpenImplementationType);
-
-    public record ComparisonValueArgument<TParameter>
+        ArgumentId,
+        ValidationArgumentType.Predicate);
+    public record ComparisonValueArgument
     (
+        string ArgumentId,
         ParameterInfo Parameter,
-        TParameter? ComparisonValue,
-        Type OpenImplementationType
-    ): ComparisonArgument(
-        $"{ComparisonValue}", 
-        Parameter, 
-        ValidationArgumentType.Value,
-        OpenImplementationType);
+        object? ComparisonValue
+    ): ExceptionalConditionArgument(
+        ArgumentId, 
+        ValidationArgumentType.Value);
 
-    public record ComparisonStateArgument<TData, TParameter>
+    public record ComparisonStateArgument
     (
+        string ArgumentId,
+        Type StateSourceModule,
         ParameterInfo Parameter,
-        string StateDelegateName,
-        TData ComparisonState,
-        string StatePath,
-        Type OpenImplementationType
-    ) : ComparisonArgument(
-        StateDelegateName, Parameter, 
-        ValidationArgumentType.State, OpenImplementationType);
+        MethodInfo ComparisonValueMethod
+    ) : ExceptionalConditionArgument(
+        ArgumentId,
+        ValidationArgumentType.State);
 }

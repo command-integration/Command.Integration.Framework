@@ -22,6 +22,7 @@ using System.Linq.Expressions;
 namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeBuilderContext
+        : IModuleContext
     {
         IBridgeTriggerBuilder GetTriggerBuilder();
     
@@ -55,5 +56,6 @@ namespace Command.Integration.Core.Bridge.Builder
         bool ContainsState(Type stateType);
         IBridgeBuilderTriggerHandler GetBridgeBuilderTriggerHandler();
         ICallbackCoordinatorInternal GetCallbackCoordinatorInternal();
+        void Reset();
     }
 }

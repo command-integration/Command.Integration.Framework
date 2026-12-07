@@ -13,25 +13,27 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.Utility;
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class BuildHandler
         : IBuildHandler
     {
-        public string Build(IExceptionalConditionBuilderContext context, Type openImplementationType)
+        public string Build(IExceptionalConditionBuilderContext context, 
+            Type openImplementationType, Type exceptionType)
         {
             ExceptionalConditionBuilderState state = context.GetBuilderState();
             state.OpenImplementationType = openImplementationType;
             string[] argumentSignatures = [..state.Arguments.SelectMany(
                 argument => (string[])[
-                (argument is ComparisonArgument compArg) 
-                    ? compArg.Parameter?.Name!??string.Empty
-                    : string.Empty,
-                argument.Identifier])];
+                    argument.GetType().AssemblyQualifiedName?? argument.GetType().Name,
+                    argument.ToString(),
+                    argument.ArgumentId
+                ])];
 
             // create an identifier to the configuration setting
             string[] settingSignature = [
@@ -42,18 +44,34 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
                 // are defined 
                 ..argumentSignatures
             ];
-            var setting = state.Arguments.Count switch
-            {
-                1 => state.Arguments[0] with { OpenImplementationType = openImplementationType},
-                _ => throw new NotImplementedException()
-            };
-            context.SetBuilderState(state);
             string settingFigurePrint = NameServiceHelpers.GetFingerPrintHash(settingSignature)[..16];
             string conditionId = $"{state.Method.Name}_{state.Parameter?.Name}_{settingFigurePrint}";
+            var setting = new ExceptionalConditionArgumentCollection(
+                conditionId,
+                exceptionType,
+                openImplementationType,
+                state.Arguments);
 
-            // add to state for benefit of a configurator
-            context.AddExceptionalCondition(conditionId, setting);
+            // Raise configuration event
+            var callbackCoordinator = context.GetCallbackCoordinator();
+            var configurationEvent = new ConfigurationDomain.OnExceptionalConditionCreated();
+            callbackCoordinator.Dispatch(
+                configurationEvent.EventMethod(),
+                [conditionId, setting]);
+
+            // Clear state to get it ready to build the next exceptionalCondition
+            context.Clear();
+
             return conditionId!;
+
+        }
+
+        public void PreCompiledProposition(
+            IExceptionalConditionBuilderContext context, string conditionId)
+        {
+            // Since client decided to use pre-compiled proposition,
+            // dismiss the current build sequence
+            context.Clear();
         }
     }
 }

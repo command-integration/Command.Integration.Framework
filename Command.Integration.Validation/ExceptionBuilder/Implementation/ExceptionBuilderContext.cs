@@ -16,10 +16,10 @@
 using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Context;
+using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.NameService;
 using Command.Integration.Validation.DTO;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
-using Command.Integration.Validation.ExceptionalConditions.Builders.Implementation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
@@ -28,13 +28,11 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         IOnAndHandler andHandler,
         IOnNotHandler notHandler,
         IOnOrHandler orHandler,
-        IExceptionalConditionBuilderContext exceptionalConditionBuilderContext,
         IOnThrowWhenHandler throwWhenHandler,
         IServiceScopeFactory scopeFactory,
         IExceptionBuildHandler exceptionBuildHandler,
         IOnForParameterHandler forParameterHandler,
         IOnWithArgumentHandler withArgumentHandler,
-        IDelegateSelectorInternal delegateSelector,
         IOnOnHandler onHandler,
         IContext context,
         IEnvironmentContext environmentContext)
@@ -81,9 +79,12 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
             return throwWhenHandler;
         }
 
-        public IExceptionalConditionBuilderContext GetExceptionalConditionBuilderContext()
+        public IExceptionalCondition<TException> GetExceptionalCondition<TException>(
+            string conditionId) 
+            where TException : Exception
         {
-            return exceptionalConditionBuilderContext;
+            return environmentContext.GetModule<IExceptionalCondition<TException>>(
+                conditionId);
         }
 
         public IExceptionBuildHandler GetBuildHandler()
@@ -101,9 +102,19 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
             return withArgumentHandler;
         }
 
-        public IDelegateSelectorInternal GetDelegateSelector()
+        public IDelegateSelector GetDelegateSelector()
         {
-            return delegateSelector;
+            return environmentContext.GetModule<IDelegateSelector>();
+        }
+
+        public IParameterSelector GetParameterSelector()
+        {
+            return environmentContext.GetModule<IParameterSelector>();
+        }
+
+        public IArgumentBuilder GetArgumentBuilder()
+        {
+            return environmentContext.GetModule<IArgumentBuilder>();
         }
 
         public IOnOnHandler GetOnOnHandler()
@@ -124,6 +135,17 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         public ICallbackCoordinator GetCallbackCoordinator()
         {
             return environmentContext.GetModule<ICallbackCoordinator>();
+        }
+
+        public string GetName()
+        {
+            var nameService = GetNameService();
+            return nameService.CreateName(typeof(IValidationRuleBuilder));
+        }
+
+        public void Clear()
+        {
+            context.Reset();
         }
     }
 }

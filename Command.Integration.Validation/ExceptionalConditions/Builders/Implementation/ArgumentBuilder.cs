@@ -14,30 +14,72 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
+using Command.Integration.Core.Extensions;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
 {
     internal class ArgumentBuilder(IExceptionalConditionBuilderContext context)
         : IArgumentBuilder
     {
+        public IArgumentBuilder Argument(object? comparisonValue)
+        {
+            IArgumentHandler handler = context.GetArgumentHandler();
+            handler.Argument(context, comparisonValue);
+            return this;
+        }
         public IArgumentBuilder Argument<TParameter>(TParameter? comparisonValue)
         {
-            IArgumentHandler handler = context.GetArgumentHandler();
-            handler.Argument(context, typeof (TParameter), comparisonValue);
-            return this;
+            return Argument(comparisonValue);
         }
 
-        public IArgumentBuilder Argument<TData, TParameter>(Expression<Func<TData, TParameter?>> stateArgumentSelector, TData stateData)
+        public IArgumentBuilder Argument(
+            Type sourceModuleType, MethodInfo comparisonValueMethod)
         {
             IArgumentHandler handler = context.GetArgumentHandler();
-            handler.Argument(context, stateArgumentSelector, stateData);
+            handler.Argument(context, sourceModuleType, comparisonValueMethod);
+            return this;
+        }
+        public IArgumentBuilder Argument<TSourceModule, TParameter>(
+            Expression<Func<TSourceModule, Func<TParameter?>>> stateArgumentSelector)
+            where TSourceModule : class 
+        {
+            IArgumentHandler handler = context.GetArgumentHandler();
+            handler.Argument(context, 
+                typeof(TSourceModule),
+                stateArgumentSelector.SelectMethodExpression().Method);
             return this;
         }
 
-        public string Build(Type openImplementationType)
+        public IArgumentBuilder Argument<TSourceModule>(
+            Expression<Func<TSourceModule, Func<MethodInfo, object?[]>>> predicateSelector, 
+            string[] parameterNames) where TSourceModule : class
+        {
+            return Argument(
+                typeof(TSourceModule), 
+                predicateSelector.SelectMethodExpression().Method, 
+                parameterNames);
+        }
+
+        public IArgumentBuilder Argument(
+            Type sourceModuleType, MethodInfo predicate, string[] parameterNames)
+        {
+            IArgumentHandler handler = context.GetArgumentHandler();
+            handler.Argument(
+                context, sourceModuleType, predicate, parameterNames);
+            return this;
+        }
+
+        public string Build(Type openImplementationType, Type exceptionType)
         {
             IBuildHandler handler = context.GetBuildHandler();
-            return handler.Build(context, openImplementationType);
+            return handler.Build(context, openImplementationType, exceptionType);
+        }
+
+        public void PreCompiledProposition(string conditionId)
+        {
+            IBuildHandler handler = context.GetBuildHandler();
+            handler.PreCompiledProposition(context, conditionId);
         }
     }
 }

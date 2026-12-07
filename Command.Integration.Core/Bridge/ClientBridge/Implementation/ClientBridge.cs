@@ -41,7 +41,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
     public class ClientBridge(IClientBridgeContext context)
         : IClientBridge, IConfigurable
     {
-        public string Protocol => context.GetProtocol();
+        public string? Protocol => context.GetProtocol();
 
         public void Configure(ConfigurationSetting configSetting)
         {
@@ -142,6 +142,7 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
                     //      register the non-terminal to input sequence, complete the sequence
                     //      do whatever is needed to acquire the expected output
                     // get the appropriate handler to handle terminal input and create an output
+
                     ITerminalInputHandler terminalHandler = context.GetTerminalInputHandler();
                     var terminalOutput = terminalHandler.Handle(context, method, arguments);
                     return terminalOutput;
@@ -172,6 +173,11 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
                 Console.WriteLine($"CaptureTransition: {ex.Message}");
                 throw;
             }
+        }
+
+        public void Reset()
+        {
+            context.Reset();
         }
     }
 }

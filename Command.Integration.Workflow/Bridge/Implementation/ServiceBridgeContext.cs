@@ -19,7 +19,6 @@ using Command.Integration.Core.Context;
 using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
 using Command.Integration.StateMachine.FiniteStateMachine;
-using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Workflow.Bridge.Implementation
@@ -89,7 +88,7 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             var moduleName = GetModuleName();
             return moduleName != null
                 ? environmentContext.GetModule<IServiceBridgeTerminal>(
-                    moduleName)
+                    (object)moduleName)
                 : throw new InvalidOperationException(
                     $"No Module has been defined");
         }

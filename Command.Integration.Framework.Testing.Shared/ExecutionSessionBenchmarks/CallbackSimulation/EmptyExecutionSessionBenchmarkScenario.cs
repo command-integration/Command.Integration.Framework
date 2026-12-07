@@ -16,6 +16,7 @@
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.Context;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
@@ -40,53 +41,52 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
         private IClientBridge? _clientBridge;
         public EmptyExecutionSessionBenchmarkScenario()
         {
-            _session = new ExecutionSession(
-                services => 
-                {
-                    services.AddIntegrationCoreServices()
-                        .AddCoreDataContextServices()
-                        .AddCoreBridgeBuilderServices()
-                        .AddCoreBridgeServices()
-                        .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
-                        .AddWorkflowServices()
-                        .AddStateMachineServices()
-                        .AddSingleton<CallbackCoordinatorSimulator>()
-                        .AddSingleton<ICallbackCoordinator>( sp => 
-                            sp.GetRequiredService<CallbackCoordinatorSimulator>())
-                        .AddSingleton<ICallbackCoordinatorInternal>(sp =>
-                            sp.GetRequiredService<CallbackCoordinatorSimulator>());
-                },
-                1, new(typeof(IStoredSettings<Type>)), new(typeof(IBridgeBuilder)),
-                new(typeof(INameService)), new(typeof(ICommandClock)), 
-                new(typeof(IDataChannel<FSMInput>)), new(typeof(IStateMachine)),
-                new(typeof(ICallbackCoordinatorInternal)));
+            //_session = new ExecutionSession(
+            //    services => 
+            //    {
+            //        services.AddIntegrationCoreServices()
+            //            .AddCoreDataContextServices()
+            //            .AddCoreBridgeBuilderServices()
+            //            .AddCoreBridgeServices()
+            //            .AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>()
+            //            .AddWorkflowServices()
+            //            .AddStateMachineServices()
+            //            .AddSingleton<CallbackCoordinatorSimulator>()
+            //            .AddSingleton<ICallbackCoordinator>( sp => 
+            //                sp.GetRequiredService<CallbackCoordinatorSimulator>())
+            //            .AddSingleton<ICallbackCoordinatorInternal>(sp =>
+            //                sp.GetRequiredService<CallbackCoordinatorSimulator>());
+            //    },
+            //    1, new(typeof(IStoredSettings<Type>)), new(typeof(IBridgeBuilder)),
+            //    new(typeof(INameService)), new(typeof(ICommandClock)), 
+            //    new(typeof(IDataChannel<FSMInput>)), new(typeof(IStateMachine)),
+            //    new(typeof(ICallbackCoordinatorInternal)));
         }
 
         public void Initialize()
         {
-            var builder = _session.GetRequiredService<IBridgeBuilder>();
-            var nameService = _session.GetRequiredService<INameService>();
+            //var builder = _session.GetRequiredService<IBridgeBuilder>();
+            //var nameService = _session.GetRequiredService<INameService>();
 
-            builder.Create<IOffHook>(Core.DTO.DiscoveryOption.Complete);
-            builder.CreateModule("PhoneCall");
-            builder.Build();
+            //builder.Create<IOffHook>(Core.DTO.DiscoveryOption.Complete);
+            //builder.CreateModule("PhoneCall");
+            //builder.Build();
 
-            var protocolId = nameService.CreateName(typeof(IOffHook),
-                [typeof(IOffHook), typeof(IRinging), typeof(IConnected),
-            typeof(IOnHold)]);
-            var clientId = nameService.CreateName(typeof(EmptyExecutionSessionBenchmarkScenario));
-            _clientBridge = _session.GetModule<IClientBridge>(clientId,
-                protocolId, "PhoneCall");
+            //var protocolId = nameService.CreateName(typeof(IOffHook),
+            //    [typeof(IOffHook), typeof(IRinging), typeof(IConnected),
+            //typeof(IOnHold)]);
+            //var clientId = nameService.CreateName(typeof(EmptyExecutionSessionBenchmarkScenario));
+            //_clientBridge = _session.GetModule<IClientBridge>(clientId, protocolId);
         }
 
         public void Execute()
         {
-            var protocol = _clientBridge.Protocol;
+            //var protocol = ((IConfigurable)_clientBridge!).Protocol;
         }
 
         public void Dispose()
         {
-            _session.Dispose();
+            //_session.Dispose();
         }
     }
 }

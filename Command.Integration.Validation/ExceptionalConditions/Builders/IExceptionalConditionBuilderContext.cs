@@ -13,34 +13,34 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.DTO;
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IExceptionalConditionBuilderContext
+        : IModuleContext
     {
-        void AddExceptionalCondition(string conditionId, ExceptionalConditionArgument setting);
+        ICallbackCoordinatorInternal GetCallbackCoordinator();
+
         ExceptionalConditionBuilderState GetBuilderState();
+
         IBuildHandler GetBuildHandler();
-        ExceptionalConditionArgument GetConfigurationSetting(string conditionId);
+
         IOnHandler GetOnHandler();
+
         IParameterSelector GetParameterSelector();
+
         IWithParameterHandler GetWithParameterHandler();
+
         void SetBuilderState(ExceptionalConditionBuilderState state);
-        IExceptionalConditionFactory<TException> GetExceptionalConditionFactory<TException>()
-            where TException : Exception;
+
         IArgumentBuilder GetArgumentBuilder();
+
         IArgumentHandler GetArgumentHandler();
-        IExceptionalConditionBuildHandler GetExceptionalConditionBuildHandler();
-        IExceptionalCondition<TException>? GetExceptionalCondition<TException>(
-            string conditionId)
-            where TException :Exception;
-        void AddExceptionalCondition<TException>(
-            string conditionId,
-            IExceptionalCondition<TException> exceptionalCondition)
-            where TException : Exception;
+
+        void Clear();
     }
 }

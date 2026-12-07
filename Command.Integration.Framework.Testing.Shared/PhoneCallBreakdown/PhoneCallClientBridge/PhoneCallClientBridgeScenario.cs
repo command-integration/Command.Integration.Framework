@@ -16,18 +16,22 @@ using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.ClientBridge;
-using Command.Integration.Core.Context;
-using Command.Integration.Core.Data;
+using Command.Integration.Core.Bridge.ClientBridge.Implementation;
+using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Core.Time;
-using Command.Integration.Core.Utility;
-using Command.Integration.Environment;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Extensions;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
 using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.Extensions;
-using Command.Integration.StateMachine.FiniteStateMachine;
+using Command.Integration.Validation.ExceptionBuilder.Implementation;
+using Command.Integration.Validation.Extensions;
+using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,29 +45,74 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         
         public PhoneCallClientBridgeScenario()
         {
-            _session = new ExecutionSession(
-                services =>
+            _session = ExecutionSessionBuilder.Create()
+                .AddServicePool<IClientBridge, ClientBridge>(
+                    5, (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is ClientBridgeConfiguration)
+                .AddServicePool<IServiceBridge, ServiceBridge>(
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnConfigSettingReady,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.ConfigSettingReady,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is WorkflowConfigurationData)
+                .AddServicePool<IInterceptionGateway, InterceptionGateway>(
+                    5,
+                    (cbCoordinator, servicePool) => cbCoordinator.Subscribe<
+                            ConfigurationDomain.OnInterceptionGatewayDiscovered,
+                            Action<string, ConfigurationSetting>,
+                            IServicePool>
+                        (
+                            e => e.InterceptionGatewayDiscovered,
+                            p => p.ConfigSettingReadyHandler,
+                            servicePool
+                        ),
+                    (ConfigurationSetting setting) => setting is InterceptionGatewaySetting)
+                .AddServicePool<IServiceBridgeTerminal>(
+                    1, sp => [
+                        (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
+                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>())
+                    ])
+                .RegisterSessionServices(services =>
                 {
-                    services.AddIntegrationCoreServices();
-                    services.AddCoreDataContextServices();
-                    services.AddCoreBridgeBuilderServices();
-                    services.AddCoreBridgeServices();
-                    services.AddWorkflowServices();
-                    services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
-                    services.AddSingleton<IServiceBridge, ServiceBridgeSimulator>();
-                    services.AddCoreCallbackCoordinationServices();
-                    services.AddStateMachineServices();
-                },2,
-                new(typeof(IBridgeBuilder)), new(typeof(ICommandClock)),
-                new(typeof(INameService)), new(typeof(IDataChannel<FSMInput>)),
-                new(typeof(IServiceBridge)), new(typeof(IStoredSettings<Type>)), new(typeof(IClientBridge)),
-                new(typeof(IStateMachine)));
+                    services.AddIntegrationCoreServices()
+                        .AddCoreDataContextServices()
+                        .AddCoreBridgeBuilderServices()
+                        .AddCoreBridgeServices()
+                        .AddTransient<ClientBridge>()
+                        .AddCoreCallbackCoordinationServices()
+                        .AddStateMachineServices()
+                        .AddWorkflowServices()
+                        .AddSingleton<ServiceBridge>()
+                        .AddExceptionalConditionServices()
+                        .AddEnvironment()
+                        .AddTransient<InterceptionGateway>();
+                }).AddSessionFacades([])
+
+                    .ApplyConfigurationAction(s =>
+                    {
+                        s.GetRequiredService<IConfiguration>()
+                            .Configure();
+                    })
+                .Build();
+
             var nameService = _session.GetRequiredService<INameService>();
 
             var protocolFingerprint = (Type[])[typeof(IOffHook), typeof(IRinging),
                 typeof(IConnected), typeof(IOnHold)];
             var protocolId = nameService.CreateName(typeof(IOffHook), protocolFingerprint);
-
             var clientId = nameService.CreateName(typeof(PhoneCallClientBridgeScenario));
 
             _phoneCallTestData = ["Callee", 75, "PhoneCall", protocolId, clientId];
@@ -97,7 +146,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
             var clientId = (string)_phoneCallTestData[4];
 
             var bridge = ((IEnvironmentContext)_session).GetModule<IClientBridge>(
-                clientId, protocolId, moduleName);
+                clientId, protocolId);
 
             // run test
             // calling the expected input sequence

@@ -17,7 +17,6 @@ using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Environment.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
 
@@ -42,8 +41,8 @@ namespace Command.Integration.Framework.Testing.Shared.EnvironmentTests
         {
             var testEventHandler = (Expression<Func<CallbackCoordinatorInternalValidationScenario, Action<int, string>>>)
                 (s => EventHandler);
-            var eConfiguration = Provider.GetRequiredService<IEnvironmentConfiguration>();
-            eConfiguration.ConfigureValidation();
+            //var eConfiguration = Provider.GetRequiredService<IConfiguration>();
+            //eConfiguration.Configure();
             var callBackCoordinator = Provider.GetRequiredService<ICallbackCoordinator>();
             callBackCoordinator.Subscribe<
                 TestEventHost,

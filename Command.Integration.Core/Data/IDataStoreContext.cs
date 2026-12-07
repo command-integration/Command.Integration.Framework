@@ -21,6 +21,7 @@ using System.Reflection.Emit;
 namespace Command.Integration.Core.Data
 {
     public interface IDataStoreContext
+        : IModuleContext
     {
         IMethodDataTypeGenerator GetDataTypeGenerator();
         IDataTypeFactoryFinder GetDataTypeFactoryFinder();

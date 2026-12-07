@@ -13,8 +13,6 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core.NameService;
-
 namespace Command.Integration.Core.Context
 {
     public delegate bool TryReadDelegate(object key, out object? data);

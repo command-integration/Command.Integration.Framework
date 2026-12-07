@@ -15,10 +15,9 @@
 
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
+using Command.Integration.Core.NameService;
 using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.FiniteStateMachine;
-using Command.Integration.StateMachine.FiniteStateMachine.Implementation;
-using Command.Integration.Workflow.Bridge;
 using Microsoft.Extensions.DependencyInjection;
 using System.Linq.Expressions;
 
@@ -44,6 +43,7 @@ namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Co
         [Fact]
         public void TestPhoneCallReplayEngine()
         {
+            var nameService = Provider.GetRequiredService<INameService>();
             var machine = Provider.GetRequiredService<IStateMachine>();
             StateConfigurationData[] nonTerminalStates = [
                     new(typeof(IOffHook)),
@@ -77,8 +77,17 @@ namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Co
                     (s=>s.PhoneHurledAgainstWall)).SelectMethodExpression()),
                     new(((Expression<Func<IOnHold,Action>>)
                     (s=>s.End)).SelectMethodExpression())];
+            var protocol = nameService.CreateName(
+                typeof(IOffHook),
+                [
+                    typeof(IOffHook),
+                    typeof(IRinging),
+                    typeof(IConnected),
+                    typeof(IOnHold)
+                ]);
+
             var data = new WorkflowConfigurationData(
-                "PhoneCall", typeof(IOffHook),
+                protocol,"PhoneCall", typeof(IOffHook),
                 [.. nonTerminalStates.Select(s => s.State)],
                 [typeof(void)],
                 [.. triggers.Select(t => t.Trigger)],

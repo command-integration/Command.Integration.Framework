@@ -15,5 +15,5 @@
 
 namespace Command.Integration.Core.DTO
 {
-    public abstract record ConfigurationSetting();
+    public abstract record ConfigurationSetting(string Id);
 }

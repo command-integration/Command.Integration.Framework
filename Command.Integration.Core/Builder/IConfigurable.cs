@@ -18,8 +18,9 @@ using Command.Integration.Core.DTO;
 namespace Command.Integration.Core.Builder
 {
     public interface IConfigurable
-        : IModule
     {
+        string? Protocol { get; }
         void Configure(ConfigurationSetting settings);
+        void Reset();
     }
 }

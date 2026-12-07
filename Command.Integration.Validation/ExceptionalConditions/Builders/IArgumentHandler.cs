@@ -14,12 +14,16 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
     public interface IArgumentHandler
     {
-        void Argument<TParameter>(IExceptionalConditionBuilderContext context, Type type, TParameter? comparisonValue);
-        void Argument<TData, TParameter>(IExceptionalConditionBuilderContext context, Expression<Func<TData, TParameter?>> stateArgumentSelector, TData stateData);
+        void Argument(IExceptionalConditionBuilderContext context,
+            object? argument);
+        void Argument(IExceptionalConditionBuilderContext context,
+            Type sourceModuleType, MethodInfo comparisonValueMethod);
+        void Argument(IExceptionalConditionBuilderContext context, Type type, MethodInfo method, string[] parameterNames);
     }
 }

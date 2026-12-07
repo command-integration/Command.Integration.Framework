@@ -17,10 +17,10 @@ using Command.Integration.Core.Exceptions;
 using Command.Integration.Validation.ExceptionalConditions;
 using Command.Integration.Validation.ExceptionalConditions.Builders;
 using Command.Integration.Validation.ExceptionalConditions.Builders.Implementation;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
 using Command.Integration.Validation.ExceptionBuilder;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Microsoft.Extensions.DependencyInjection;
-using System.Reflection;
 
 namespace Command.Integration.Validation.Extensions
 {
@@ -30,21 +30,26 @@ namespace Command.Integration.Validation.Extensions
             this IServiceCollection services)
         {
             // exceptional condition builders
-            services.AddTransient<IDelegateSelector, DelegateSelector>();
-            services.AddTransient<IParameterSelector, ParameterSelector>();
-            services.AddTransient<IArgumentBuilder, ArgumentBuilder>();
-            services.AddTransient<IDelegateSelectorInternal, DelegateSelectorInternal>();
+            services.AddSingleton<ExceptionalConditionBuilder>();
+            services.AddTransient<IDelegateSelector>(
+                sp=>sp.GetRequiredService<ExceptionalConditionBuilder>());
+            services.AddTransient<IParameterSelector>(
+                sp => sp.GetRequiredService<ExceptionalConditionBuilder>());
+            services.AddTransient<IArgumentBuilder>(
+                sp => sp.GetRequiredService<ExceptionalConditionBuilder>());
             services.AddSingleton<IExceptionalConditionBuilderContext, ExceptionalConditionBuilderContext>();
             services.AddTransient<IOnHandler, OnHandler>();
             services.AddTransient<IWithParameterHandler, WithParameterHandler>();
             services.AddTransient<IArgumentHandler,ArgumentHandler>();
             services.AddTransient<IBuildHandler, BuildHandler>();
-            services.AddTransient<IExceptionalConditionBuildHandler, ExceptionalConditionBuildHandler>();
+            services.AddTransient(typeof(IExceptionalCondition<>),typeof(ExceptionalCondition<>));
+            services.AddTransient<IExceptionalConditionContext, ExceptionalConditionContext>();
 
             // validation bridge service terminal
-            services.AddTransient<BuildExceptionTerminal>();
+            services.AddSingleton<ValidationExceptionBuilder>();
             services.AddTransient<IExceptionBuildHandler, ExceptionBuildHandler>();
-            services.AddSingleton<IValidationRuleBuilder, ValidationExceptionBuilder>();
+            services.AddSingleton<IValidationRuleBuilder>(
+                sp=>sp.GetRequiredService<ValidationExceptionBuilder>());
             services.AddSingleton<IExceptionBuilderContext, ExceptionBuilderContext>();
             services.AddTransient<IOnForParameterHandler, OnForParameterHandler>();
             services.AddTransient<IOnAndHandler, OnAndHandler>();
@@ -54,34 +59,8 @@ namespace Command.Integration.Validation.Extensions
             services.AddTransient<IOnThrowWhenHandler, OnThrowWhenHandler>();
             services.AddTransient<IOnWithArgumentHandler, OnWithArgumentHandler>();
             services.AddTransient<IValidationRule, RequestPayloadValidator>();
-            // 1. Scan for IExceptionalCondition implementation and register with intermediate
-            //    (with matching generic argument list) interface
-
-            var exceptionalConditionTypes = ScanImplementations(typeof(IExceptionalCondition<>));
-
-            foreach (var match in exceptionalConditionTypes)
-            {
-                services.AddTransient(match);
-            }
-
-            // 2. Register the open-generic factory definition cleanly in Microsoft DI
-            services.AddTransient(typeof(IExceptionalConditionFactory<>), typeof(ExceptionalConditionFactory<>));
 
             return services;
         }
-
-        private static IEnumerable<Type> ScanImplementations(Type serviceType)
-        {
-            var implemtationTypes = Assembly.GetExecutingAssembly().GetTypes()
-                .Where(t => t.IsClass && !t.IsAbstract);
-            var genericImplementationTypes = implemtationTypes.Where(
-                t => t.IsGenericType && t.GetInterfaces().Any(
-                    i => i.IsGenericType && i.GetGenericTypeDefinition() == serviceType));
-            var nonGenericImplementationTypes = implemtationTypes.Where(
-                t => !t.IsGenericType && t.GetInterfaces()
-                .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == serviceType));
-
-            return genericImplementationTypes.Union(nonGenericImplementationTypes);
-        } 
     }
 }

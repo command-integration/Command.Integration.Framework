@@ -22,7 +22,7 @@ using Command.Integration.Core.DTO;
 namespace Command.Integration.Core.Bridge.Builder
 {
     public interface IBridgeBuilder
-        : IModule
+        : IModule, IKernelService
     {
         // we assume that each state's interface methods return a type outside the 
         // the input language's set of interfaces (such types are automatically considered to be

@@ -27,7 +27,6 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
         {
             var state = context.GetBuilderState();
             state.Parameter = DelegateParameterSelector.SelectParameter(() => state.Method, parameterName);
-            state.ArgumentType = ValidationArgumentType.Value;
             context.SetBuilderState(state);
         }
     }

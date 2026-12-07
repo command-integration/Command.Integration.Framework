@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implementation
@@ -33,6 +32,7 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
                 OpenImplementationType = openImplementationType                
             };
             context.SetBuilderState(state);
+
             var buildHandler = context.GetBuildHandler();
             return buildHandler.Build(context, openImplementationType);
         }

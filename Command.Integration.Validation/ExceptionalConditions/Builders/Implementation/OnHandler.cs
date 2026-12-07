@@ -14,8 +14,6 @@
 //
 
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions;
-using Command.Integration.Validation.ExceptionalConditions.Builders;
 using System.Linq.Expressions;
 using System.Reflection;
 

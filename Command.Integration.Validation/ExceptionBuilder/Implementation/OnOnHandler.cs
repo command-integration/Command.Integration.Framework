@@ -14,7 +14,6 @@
 //
 
 using Command.Integration.Core;
-using Command.Integration.Validation.DTO;
 using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
@@ -24,8 +23,10 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
     {
         public void On(IExceptionBuilderContext context, MethodInfo target)
         {
-            ExceptionBuilderState state = new(target);
-            context.SetExceptionBuilderState(state);
+            var delegateSelector = context.GetDelegateSelector();
+            delegateSelector.On(target);
+
+            context.SetExceptionBuilderState(new(target));
         }
     }
 }

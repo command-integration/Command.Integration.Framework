@@ -25,6 +25,20 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
         public void OnOr(IExceptionBuilderContext context)
         {
             ExceptionBuilderState state = context.GetExceptionBuilderState();
+
+            // Notifying the Proposition Builder to create a proposition on the
+            // running target
+            var delegateSelector = context.GetDelegateSelector();
+            delegateSelector.On(state.Target);
+
+            // Notifying the Proposition Builder to create a proposition on the
+            // running parameter
+            if (state.Parameter is not null)
+            {
+                var parameterSelector = context.GetParameterSelector();
+                parameterSelector.WithParameter(state.Parameter!.Name!);
+            }
+
             state.Operator = BooleanOperatorType.Or;
             context.SetExceptionBuilderState(state);
         }

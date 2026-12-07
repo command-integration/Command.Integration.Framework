@@ -198,5 +198,13 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             // return the cached delegate
             return @delegate;
         }
+
+        public IEnumerable<CallbackSubscription> GetAllSubscriptions()
+        {
+            var settings = context.GetStoredSettings<Type>();
+            return settings.GetAllSettings<string, CallbackSubscription>(
+                context, type=> type.Name.StartsWith(nameof(CallbackSubscription)))
+                .Select(kvp=>kvp.Value);
+        }
     }
 }

@@ -26,55 +26,55 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
             MethodCallExpression methodCall,
             object?[] payload)
         {
-            // get all subscriptions for the event specified with methodCall
-            var subscription = context.GetSubscription(methodCall)!;
+                // get all subscriptions for the event specified with methodCall
+                var subscription = context.GetSubscription(methodCall)!;
 
-            // if subscription is null there is no subscription for the specified event
-            if (subscription is not null)
-            {
-                // payload is structured as routing payload object?[] and event data
-                // object?[] merged into single array [..routingPayload, ..eventPayload].
-                // methodCall represents the eventPayload so that:
-                //  payload.Length == eventMethod.Method.GetParameters().Length 
-                //      + routingPayload.Method.GetParameters().Length + 1
-                // where routingPayload constitutes the object to call the routingMethod
-                // on as well as its parameters
-                var eventPayloadSize = methodCall.Method.GetParameters().Length;
-                var routingPayloadSize = subscription.RoutingCall?
-                    .Method.GetParameters().Length + 1 ?? 0;  
-                if (payload.Length < eventPayloadSize + routingPayloadSize)
+                // if subscription is null there is no subscription for the specified event
+                if (subscription is not null)
                 {
-                    throw new ArgumentException();
+                    // payload is structured as routing payload object?[] and event data
+                    // object?[] merged into single array [..routingPayload, ..eventPayload].
+                    // methodCall represents the eventPayload so that:
+                    //  payload.Length == eventMethod.Method.GetParameters().Length 
+                    //      + routingPayload.Method.GetParameters().Length + 1
+                    // where routingPayload constitutes the object to call the routingMethod
+                    // on as well as its parameters
+                    var eventPayloadSize = methodCall.Method.GetParameters().Length;
+                    var routingPayloadSize = subscription.RoutingCall?
+                        .Method.GetParameters().Length + 1 ?? 0;
+                    if (payload.Length < eventPayloadSize + routingPayloadSize)
+                    {
+                        throw new ArgumentException();
+                    }
+                    var routingObjectAndPayload = payload[..routingPayloadSize];
+                    var routingObject = (routingPayloadSize > 0)
+                        ? payload[0] : null;
+                    var routingPayload = (routingPayloadSize > 0)
+                        ? routingObjectAndPayload[1..] : routingObjectAndPayload;
+                    var eventPayload = payload[routingPayloadSize..];
+
+                    // use the delegate cache to access the compiled routing function
+                    Delegate? routingFunction = (subscription.RoutingCall is null)
+                        ? null : context.GetCachedDelegate(subscription.RoutingCall!, routingObject);
+                    var eventRoutingData = (routingFunction is null)
+                        ? subscription.globalRoutingData
+                        : routingFunction!.DynamicInvoke(routingObject, routingPayload);
+
+                    // get all callbacks associated to the event being dispatched
+                    var callbackActions = subscription.Callbacks
+                        .Where(cb => cb.RoutingData == eventRoutingData)
+                        .Select(c => (
+                            target: c.CallbackObject,
+                            methodCall: c.CallbackMethod,
+                            routing: (c.RoutingData as Type)?.Name,
+                            callback: context.GetCachedDelegate(c.CallbackMethod, c.CallbackObject)!));
+
+                    // now invoke the identified delegates
+                    foreach (var action in callbackActions)
+                    {
+                        ((Action<object, object?[]>)action.callback)(action.target!, eventPayload);
+                    }
                 }
-                var routingObjectAndPayload = payload[..routingPayloadSize];
-                var routingObject = (routingPayloadSize > 0)
-                    ? payload[0] : null;
-                var routingPayload = (routingPayloadSize > 0)
-                    ? routingObjectAndPayload[1..] : routingObjectAndPayload;
-                var eventPayload = payload[routingPayloadSize..];
-
-                // use the delegate cache to access the compiled routing function
-                Delegate? routingFunction = (subscription.RoutingCall is null)
-                    ? null : context.GetCachedDelegate(subscription.RoutingCall!, routingObject);
-                var eventRoutingData = (routingFunction is null)
-                    ? subscription.globalRoutingData
-                    : routingFunction!.DynamicInvoke(routingObject, routingPayload);
-
-                // get all callbacks associated to the event being dispatched
-                var callbackActions = subscription.Callbacks
-                    .Where(cb=>cb.RoutingData == eventRoutingData)
-                    .Select(c => (
-                        target: c.CallbackObject, 
-                        methodCall: c.CallbackMethod, 
-                        routing: (c.RoutingData as Type)?.Name,
-                        callback: context.GetCachedDelegate(c.CallbackMethod, c.CallbackObject)!));
-
-                // now invoke the identified delegates
-                foreach (var action in callbackActions)
-                {
-                    ((Action<object, object?[]>)action.callback)(action.target!, eventPayload);
-                }
-            }            
         }
 
         //  explicitly state the event the action delegate responds to. An action
@@ -117,6 +117,7 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
 
             //  2.  store callback            
             //check if event has already been subscribed to
+
             var subscription = context.GetSubscription(eventMethod);
             if (subscription == null)
             {
@@ -130,7 +131,8 @@ namespace Command.Integration.Core.Bridge.Callback.Implementation
                     (routingMethod is null) ? globalRoutingData : null,
                     new([new(oRoutingData, callbackObject, callbackMethod)]));
                 context.AddSubscription(subscription);
-            } else
+            }
+            else
             {
                 object? oRoutingData = (routingMethod is null)
                     ? subscription.globalRoutingData : routingData;

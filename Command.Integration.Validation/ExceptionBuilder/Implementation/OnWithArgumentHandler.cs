@@ -14,62 +14,31 @@
 //
 
 using Command.Integration.Core;
-using Command.Integration.Core.Extensions;
-using Command.Integration.Core.NameService;
-using Command.Integration.Validation.DTO;
+using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 {
     internal class OnWithArgumentHandler
         : IOnWithArgumentHandler
     {
-        public void Argument(IExceptionBuilderContext context, Type argumentType, 
-            object? argument)
+        public void Argument(IExceptionBuilderContext context, object? comparisonValue)
         {
-            var state = context.GetExceptionBuilderState();
-            state.Arguments.Add(
-                (ExceptionalConditionArgument)Activator.CreateInstance(
-                    typeof(ComparisonValueArgument<>).MakeGenericType(argumentType),
-                    state.Parameter,
-                    argument,
-                    null // Note this is for the OpenImplementationType property of ComparisonValueArgument
-                )!
-            );
-            context.SetExceptionBuilderState( state );
-        }
-
-        public void Argument(
-            IExceptionBuilderContext context, Type stateType, Type argumentType, 
-            object stateArgument, string stateDelegateName, 
-            string stateArgumentPath)
-        {
-            var state = context.GetExceptionBuilderState();
-            state.Arguments.Add(
-                (ExceptionalConditionArgument)Activator.CreateInstance(
-                    typeof(ComparisonStateArgument<,>).MakeGenericType(
-                        argumentType,stateType),
-                    state.Parameter,
-                    stateDelegateName,
-                    stateArgumentPath,
-                    null // Note this is for the OpenImplementationType property of ComparisonStateArgument
-                )!
-            );
-            context.SetExceptionBuilderState ( state );
+            var argumentBuilderModule = context.GetArgumentBuilder();
+            argumentBuilderModule.Argument(comparisonValue);
         }
 
         public void Argument(IExceptionBuilderContext context, 
-            Func<object?[], bool> predicate,
-            string[] parameterNames)
+            Type sourceModuleType, MethodInfo comparisonValueMethod)
         {
-            var state = context.GetExceptionBuilderState();
-            INameService nameService = context.GetNameService();
+            var argumentBuilderModule = context.GetArgumentBuilder();
+            argumentBuilderModule.Argument(sourceModuleType, comparisonValueMethod);
+        }
 
-            state.Arguments.Add(
-                new PredicateArgument(
-                    nameService.CreateName(state.Target),
-                    state.Target,
-                    predicate,parameterNames));
-            context.SetExceptionBuilderState( state );
+        public void Argument(IExceptionBuilderContext context, 
+            Type sourceModuleType, MethodInfo predicate, string[] parameterNames)
+        {
+            var argumentBuilderModule = context.GetArgumentBuilder();
+            argumentBuilderModule.Argument(sourceModuleType, predicate, parameterNames);
         }
     }
 }

@@ -67,6 +67,7 @@ namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
             // and trigger.Object.Type are equal
             if(trigger.Object!.Type == trigger.Method.ReturnType)
             {
+
                 // raise internal transition event
                 var onInternalElement = new WorkflowDomain.OnInternal();
                 callbackCoordinator.Dispatch(

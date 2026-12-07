@@ -17,6 +17,6 @@ namespace Command.Integration.Environment.Configuration
 {
     public interface IConfigureValidationHandler
     {
-        void Configure(IEnvironmentConfigurationContext context);
+        void Configure(IConfigurationContext context);
     }
 }

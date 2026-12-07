@@ -13,12 +13,14 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.StateMachine.DTO;
 
 namespace Command.Integration.StateMachine.FiniteStateMachine
 {
     public interface IStateMachineContext
+        : IModuleContext
     {
         StateMachineData? GetMachineData();
         IMachineStateHandler GetMachineSettingsHandler();

@@ -19,12 +19,20 @@ namespace Command.Integration.Core
     {
         TModule GetModule<TModule>()
             where TModule: class;
-        TModule GetModule<TModule>(string clientId, string protocolId, string purpose)
-            where TModule: class;
-        object GetModule(Type moduleType);
 
-        object GetModule(Type moduleType, string clientId, string protocolId, string purpose);
         TModule GetModule<TModule>(object key);
+        
+        TModule GetModule<TModule>(string protocolId);
+        
+        TModule GetModule<TModule>(string clientId, string protocolId)
+            where TModule: class;
+        
+        object GetModule(Type moduleType);
+        
         object GetModule(Type moduleType, object key);
+        
+        object GetModule(Type moduleType, string protocolId);
+
+        object GetModule(Type moduleType, string clientId, string protocolId);
     }
 }

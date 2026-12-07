@@ -14,6 +14,7 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Builders
 {
@@ -22,6 +23,8 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders
         IParameterSelector On<THost, TDelegate>(
             Expression<Func<THost, TDelegate>> delegateSelector)
             where THost: class
-            where TDelegate: Delegate;        
+            where TDelegate: Delegate;
+
+        IParameterSelector On(MethodInfo method);
     }
 }

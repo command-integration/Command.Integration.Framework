@@ -13,90 +13,111 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Exceptions;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Validation.DTO;
-using Command.Integration.Validation.ExceptionalConditions;
 using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionalConditions.Implementation
 {
-    public class Equal<TParameter,TException>
-        : IComparison<TParameter, TException>, IConfigurable
+    public class Equal<TException>(IExceptionalConditionContext context)
+        : IExceptionalCondition<TException>, IConfigurable
         where TException: Exception
     {
-        private ComparisonValueArgument<TParameter> Argument { get; set; }
-        public string Message => $"{Argument.Parameter.Name} should be equal to " +
-                $"{Argument.ComparisonValue}.";
+        private ExceptionalConditionArgument Argument => context.GetArguments()[0];
+        
+        public string Message => context.GetMessage(typeof(Equal<>));
 
-        public string NegativeMessage => $"{Argument.Parameter.Name} should not be equal to " +
-                $"{Argument.ComparisonValue}.";
+        public string NegativeMessage => context.GetNegativeMessage(typeof(Equal<>));
+
+        public string? Protocol => context.GetConditionId();
 
         public void Configure(ConfigurationSetting settings)
         {
-            if(settings == null)
+            ArgumentNullException.ThrowIfNull(settings);
+            if (settings is ExceptionalConditionArgumentCollection arguments)
             {
-                throw new ArgumentNullException(nameof(settings));
-            }
-            if (settings is ComparisonValueArgument<TParameter> argument)
-            {
-                Argument = argument;
+                if (arguments.OpenImplementationType.Equals(typeof(Equal<>))
+                    && arguments.Arguments.Count == 1
+                    && (arguments.Arguments[0] is ComparisonValueArgument
+                        || arguments.Arguments[0] is ComparisonStateArgument))
+                {
+                    string? message = null, negativeMessage = null;
+                    if (arguments.Arguments[0] is ComparisonValueArgument value)
+                    {
+                        message = $"{value.Parameter.Name} should be equal to " +
+                            $"{value.ComparisonValue}.";
+                        negativeMessage = $"{value.Parameter.Name} should not be equal to " +
+                            $"{value.ComparisonValue}.";
+
+                    }
+                    else if (arguments.Arguments[0] is ComparisonStateArgument state)
+                    {
+                        message = $"{state.Parameter.Name} should be equal to " +
+                            $"the returned value of {state.ComparisonValueMethod.Name}() " +
+                            $"@{state.StateSourceModule.Name}";
+                        negativeMessage = $"{state.Parameter.Name} should not be equal to " +
+                            $"the returned value of {state.ComparisonValueMethod.Name}() " +
+                            $"@{state.StateSourceModule.Name}";
+                    }
+                    var propositionState = new PropositionState(
+                        arguments.ConditionId, arguments.OpenImplementationType,
+                        arguments.ExceptionType, [.. arguments.Arguments],
+                        message!, negativeMessage!);
+                    context.SetPropositionState(propositionState);
+                }
             }
             else
             {
                 throw new ArgumentException(
-                    $"{nameof(settings)} should be of {typeof(ComparisonValueArgument<TParameter?>).GetFullName()}");
+                    $"{nameof(settings)} should be of " +
+                    $"{typeof(ExceptionalConditionArgumentCollection).GetFullName()} " +
+                    $"with exactly one {nameof(ComparisonValueArgument)} or " +
+                    $"{nameof(ComparisonStateArgument)} argument.");
             }
         }
 
         bool IValidationRule.IsValid(MethodInfo method, object?[] arguments)
         {
-            var argument = arguments[Argument.Parameter.Position];
+            object? parameterValue;
+            object? comparisonValue;
 
-            return argument is null && Argument.ComparisonValue is null
-                || argument is TParameter parameterArgument
-                && parameterArgument.Equals(Argument.ComparisonValue);
-        }
-    }
-
-    public class Equal<TData, TParameter, TException>
-        : IComparison<TData,TParameter, TException>, IConfigurable
-        where TException : Exception
-    {
-        private ComparisonStateArgument<TData, TParameter> Argument { get; set; }
-        public void Configure(ConfigurationSetting settings)
-        {
-            if (settings == null)
+            if(Argument is ComparisonValueArgument valueArgument)
             {
-                throw new ArgumentNullException(nameof(settings));
+                parameterValue = arguments[valueArgument.Parameter.Position];
+                comparisonValue = valueArgument.ComparisonValue;
             }
-            if (settings is ComparisonStateArgument<TData,TParameter> argument)
+            else if (Argument is ComparisonStateArgument stateArgument)
             {
-                Argument = argument;
+                // 1. value of parameter to validate
+                parameterValue = arguments[stateArgument.Parameter.Position];
+                
+                // 2. obtain the source module for comparison value 
+                var source = context.GetStateModule(stateArgument.StateSourceModule);
+
+                // 3. get comparison value function from cache
+                Func<object, object?, object?> comparisonValueFunc = 
+                    SourceModuleCallCache.GetOrAdd(
+                        stateArgument.StateSourceModule, 
+                        stateArgument.ComparisonValueMethod);
+
+                // 4. Execute comparisonValueFunc to get the comparison value
+                comparisonValue = comparisonValueFunc(source, parameterValue);
             }
             else
             {
-                throw new ArgumentException(
-                    $"{nameof(settings)} should be of {typeof(ExceptionalConditionArgument).GetFullName()}");
+                throw new NotSupportedException();
             }
+
+            return parameterValue is null && comparisonValue is null || 
+                ((parameterValue is not null) && parameterValue.Equals(comparisonValue));
         }
 
-        bool IValidationRule.IsValid(MethodInfo method, object?[] arguments)
+        public void Reset()
         {
-            var stateDelegate = StateArgumentsCache.GetStateArgument<TData, TParameter>(
-                Argument.StateDelegateName)!;
-            var comparisonArgument = Argument.ComparisonState;
-            var callArgument = arguments[Argument.Parameter.Position];
-            return callArgument is null && comparisonArgument is null
-                || callArgument is TParameter parameterArgument && parameterArgument.Equals(comparisonArgument);
+            context.Reset();
         }
-        public string Message => $"{Argument.Parameter.Name} should be equal to " +
-                $"the value @{Argument.StatePath}.";
-
-        public string NegativeMessage => $"{Argument.Parameter.Name} should not be equal to " +
-                $"the value @{Argument.StatePath}.";
     }
 }

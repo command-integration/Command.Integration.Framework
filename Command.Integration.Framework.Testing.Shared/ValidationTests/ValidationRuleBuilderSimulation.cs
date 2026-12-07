@@ -21,6 +21,10 @@ namespace Command.Integration.Framework.Testing.Shared.ValidationTests
     internal class ValidationRuleBuilderSimulation
         : IValidationRuleBuilder
     {
+        public void Clear()
+        {
+        }
+
         public void OnAnd()
         {
         }
@@ -65,15 +69,19 @@ namespace Command.Integration.Framework.Testing.Shared.ValidationTests
         {
         }
 
-        public void OnWithArgument(Type argumentType, object? argument)
+        public void OnWithArgument(object? argument)
         {
         }
 
-        public void OnWithArgument(Type stateType, Type argumentType, object state, string stateDelegateName, string stateArgumentPath)
+        public void OnWithArgument(Type stateType, MethodInfo argumentMethod)
         {
         }
 
         public void OnWithArgument(Func<object?[], bool> predicate, string[] parameterNames)
+        {
+        }
+
+        public void OnWithArgument(Type sourceModuleType, MethodInfo predicateMethod, string[] parameterNames)
         {
         }
 

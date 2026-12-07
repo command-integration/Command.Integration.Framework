@@ -14,16 +14,17 @@
 //
 
 using System.Linq.Expressions;
+using System.Reflection;
 
 namespace Command.Integration.Validation.ExceptionBuilder
 {
     public interface IOnWithArgumentHandler
     {
-        void Argument(IExceptionBuilderContext context, Type argumentType, object? argument);
-        void Argument(IExceptionBuilderContext context, Type stateType, Type argumentType,
-            object state, string stateDelegateName,
-            string stateArgumentPath);
+        void Argument(IExceptionBuilderContext context, object? argument);
         void Argument(IExceptionBuilderContext context, 
-            Func<object?[],bool> predicate, string[] parameterNames);
+            Type sourceModuleType, MethodInfo comparisonValueMethod);
+        void Argument(IExceptionBuilderContext context, 
+            Type sourceModuleType, MethodInfo predicateMethod, 
+            string[] parameterNames);
     }
 }
