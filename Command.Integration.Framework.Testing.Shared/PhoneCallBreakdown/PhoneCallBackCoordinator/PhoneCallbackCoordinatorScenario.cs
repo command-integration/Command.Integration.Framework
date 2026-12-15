@@ -15,32 +15,25 @@
 
 using Command.Integration.Core;
 using Command.Integration.Core.Bridge;
-using Command.Integration.Core.Bridge.Builder;
-using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Bridge.ClientBridge;
 using Command.Integration.Core.Bridge.ClientBridge.Implementation;
 using Command.Integration.Core.Builder;
-using Command.Integration.Core.Context;
-using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
-using Command.Integration.Core.NameService;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.DTO;
 using Command.Integration.Environment.Extensions;
 using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
-using Command.Integration.Environment.Pool.Implementation;
 using Command.Integration.Environment.Sessions;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.Extensions;
 using Command.Integration.StateMachine.FiniteStateMachine;
-using Command.Integration.Validation.ExceptionBuilder;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using PhoneCallSample.Protocol;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallBackCoordinator
 {
@@ -96,14 +89,11 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         .AddCoreDataContextServices()
                         .AddCoreBridgeBuilderServices()
                         .AddCoreBridgeServices()
-                        .AddTransient<ClientBridge>()
                         .AddCoreCallbackCoordinationServices()
                         .AddStateMachineServices()
                         .AddWorkflowServices()
-                        .AddSingleton<ServiceBridge>()
                         .AddExceptionalConditionServices()
-                        .AddEnvironment()
-                        .AddTransient<InterceptionGateway>();
+                        .AddEnvironment();
                 }).AddSessionFacades([])
 
                     .ApplyConfigurationAction(s =>

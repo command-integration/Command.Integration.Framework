@@ -25,6 +25,14 @@ namespace Command.Integration.StateMachine.EventBase
         string name)
         : ITransitionEvent
     {
+        private static readonly MethodCallExpression _onTransitionedExpr =
+            ((Expression<Func<WorkflowDomain.OnTransitioned, Action<MethodCallExpression>>>)
+                (e => e.Transitioned)).SelectMethodExpression();
+
+        private static readonly MethodCallExpression _onTransitionCompletedExpr =
+            ((Expression<Func<WorkflowDomain.OnTransitionCompleted, Action<MethodCallExpression>>>)
+                (e => e.TransitionCompleted)).SelectMethodExpression();
+
         public string Name => name;
 
         public void Transitioned(MethodCallExpression transition)
@@ -42,16 +50,8 @@ namespace Command.Integration.StateMachine.EventBase
             {
                 TransitionEventType.OnInternal => transition,
                 TransitionEventType.OnEntryFrom => transition,
-                TransitionEventType.OnTransitioned =>
-                    ((Expression<Func<
-                        WorkflowDomain.OnTransitioned, 
-                        Action<MethodCallExpression>>>)
-                    (e => e.Transitioned)).SelectMethodExpression(),
-                TransitionEventType.OnTransitionCompleted =>
-                    ((Expression<Func<
-                        WorkflowDomain.OnTransitionCompleted, 
-                        Action<MethodCallExpression>>>)
-                    (e => e.TransitionCompleted)).SelectMethodExpression(),
+                TransitionEventType.OnTransitioned =>_onTransitionedExpr,
+                TransitionEventType.OnTransitionCompleted => _onTransitionCompletedExpr,
                 _ => throw new NotSupportedException()
             };
         }

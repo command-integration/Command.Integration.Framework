@@ -22,10 +22,8 @@ using Command.Integration.Environment.FrameworkValidationRules;
 using Command.Integration.Environment.FrameworkValidationRules.Implementation;
 using Command.Integration.Environment.Gateway;
 using Command.Integration.Environment.Gateway.Implementation;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Microsoft.Extensions.DependencyInjection;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
-using System.Reflection.Metadata.Ecma335;
 
 namespace Command.Integration.Environment.Extensions
 {
@@ -43,16 +41,10 @@ namespace Command.Integration.Environment.Extensions
             services.AddSingleton<IInterceptionGateway, InterceptionGateway>();
             services.AddTransient<IInterceptionHandler, InterceptionHandler>();
             services.AddSingleton<IInterceptionGatewayContext, InterceptionGatewayContext>();
-            services.AddTransient<PhoneCallTerminal>();
-            services.AddKeyedTransient<IServiceBridgeTerminal>(KeyedService.AnyKey,(IServiceProvider sp, object? key) => 
-                key switch
-                {
-                    ConfigurationConstants.EXCEPTION_BUILDER => sp.GetRequiredService<ValidationExceptionBuilder>(),
-                    ConfigurationConstants.PHONE_CALL => sp.GetRequiredService<PhoneCallTerminal>(),
-                    _ => throw new NotSupportedException()
-                }
-            );
-            services.AddSingleton<TransitionObserver>();
+            services.AddSingleton<IValidationAction, ValidationAction>();
+            services.AddKeyedTransient<IServiceBridgeTerminal>(
+                ConfigurationConstants.EXCEPTION_BUILDER, 
+                (sp, _) => sp.GetRequiredService<ValidationExceptionBuilder>());
             services.AddTransient<INonTerminalProxyHandler, NonTerminalProxyHandler>();
             return services;
         }

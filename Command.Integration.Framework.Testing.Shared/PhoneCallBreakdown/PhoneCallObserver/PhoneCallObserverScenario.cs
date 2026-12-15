@@ -27,13 +27,14 @@ using Command.Integration.Environment.Extensions;
 using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.Extensions;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using PhoneCallSample.PhoneCall;
+using PhoneCallSample.Protocol;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallObserver
@@ -90,15 +91,12 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         .AddCoreDataContextServices()
                         .AddCoreBridgeBuilderServices()
                         .AddCoreBridgeServices()
-                        .AddTransient<ClientBridge>()
                         .AddCoreCallbackCoordinationServices()
                         .AddStateMachineServices()
                         .AddWorkflowServices()
-                        .AddSingleton<ServiceBridge>()
                         .AddExceptionalConditionServices()
-                        .AddEnvironment()
-                        .AddTransient<InterceptionGateway>();
-                }).AddSessionFacades([typeof(TransitionObserver)])
+                        .AddEnvironment();
+                }).AddSessionFacades([typeof(ICallService)])
 
                     .ApplyConfigurationAction(s =>
                     {
@@ -109,78 +107,46 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
             _phoneCallTestData = CreateTestData();
         }
         public ICommandClock Clock => _session.GetRequiredService<ICommandClock>();
-        public TransitionObserver Observer => _session.GetRequiredService<TransitionObserver>();
+        public ICallService CallService => _session.GetRequiredService<ICallService>();
         private (Delegate callback, object?[] payload)[] CreateTestData()
         {
-            var observer = _session.GetRequiredService<TransitionObserver>();
+            var callService = _session.GetRequiredService<ICallService>();
             return [
                 (
-                    callback:observer.OnDialed,
+                    callback:callService.Dial,
                     payload: ["Callee"]
                 ),
                 (
-                    callback:observer.Log,
-                    payload: [
-                        ((Expression<Func<IOffHook, Func<string, IRinging>>>)
-                        (s => s.CallDialed)).SelectMethodExpression()]
-                ),
-                (
-                    callback:observer.StartCallTimer,
+                    callback:callService.Connect,
                     payload:[]
                 ),
                 (
-                    callback:observer.Log,
-                    payload: [
-                        ((Expression<Func<IRinging, Func<IConnected>>>)
-                        (s => s.CallConnected)).SelectMethodExpression()]
-                ),
-                (
-                    callback:observer.OnSetVolume,
+                    callback:callService.SetVolume,
                     payload: [75]
                 ),
                 (
-                    callback:observer.OnMute,
+                    callback:callService.Mute,
                     payload: []
                 ),
                 (
-                    callback:observer.Log,
-                    payload: [
-                        ((Expression<Func<IConnected, Func<IOnHold>>>)
-                        (s => s.PlaceOnHold)).SelectMethodExpression()]
-                ),
-                (
-                    callback:observer.Log,
-                    payload: [
-                        ((Expression<Func<IOnHold, Func<IConnected>>>)
-                        (s => s.TakeOffHold)).SelectMethodExpression()
-                    ]
-                ),
-                (
-                    callback:observer.OnUnmute,
+                    callback:callService.Unmute,
                     payload: []
                 ),
                 (
-                    callback:observer.StopCallTimer,
+                    callback:callService.HangUp,
                     payload: []
-                ),
-                (
-                    callback:observer.Log,
-                    payload: [
-                        ((Expression<Func<IConnected, Func<IOffHook>>>)
-                        (s => s.LeftMessage)).SelectMethodExpression()]
                 )];
         }
 
         public void Initialize()
         {
-            _session.GetRequiredService<TransitionObserver>()
+            _session.GetRequiredService<ICallService>()
                 .Subscribe();
         }
 
         public void Execute()
         {
-            _session.GetRequiredService<TransitionObserver>()
-                .TransitionLog.Clear();
+            var callService = _session.GetRequiredService<ICallService>();
             for (int i = 0; i < _phoneCallTestData.Length; i++)
             {
                 _phoneCallTestData[i].callback.DynamicInvoke(

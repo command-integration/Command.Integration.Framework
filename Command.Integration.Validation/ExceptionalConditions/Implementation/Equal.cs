@@ -48,9 +48,9 @@ namespace Command.Integration.Validation.ExceptionalConditions.Implementation
                     if (arguments.Arguments[0] is ComparisonValueArgument value)
                     {
                         message = $"{value.Parameter.Name} should be equal to " +
-                            $"{value.ComparisonValue}.";
+                            $"{value.ComparisonValue??"NULL"}.";
                         negativeMessage = $"{value.Parameter.Name} should not be equal to " +
-                            $"{value.ComparisonValue}.";
+                            $"{value.ComparisonValue??"NULL"}.";
 
                     }
                     else if (arguments.Arguments[0] is ComparisonStateArgument state)

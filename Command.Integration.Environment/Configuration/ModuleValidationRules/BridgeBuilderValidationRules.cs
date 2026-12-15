@@ -19,7 +19,6 @@ using Command.Integration.Environment.DTO;
 using System.Reflection;
 using Command.Integration.Environment.Configuration.Implementation;
 using Command.Integration.Validation.ExceptionalConditions.Implementation;
-using Command.Integration.Core;
 
 namespace Command.Integration.Environment.Configuration.ModuleValidationRules
 {

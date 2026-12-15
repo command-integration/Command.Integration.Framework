@@ -22,6 +22,14 @@ namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
     internal class TransitionHandler
         : ITransitionHandler
     {
+        // Cache stateless event descriptors once
+        private static readonly WorkflowDomain.OnInternal _onInternal = new();
+        private static readonly WorkflowDomain.OnExit _onExit = new();
+        private static readonly WorkflowDomain.OnEntryFrom _onEntryFrom = new();
+        private static readonly WorkflowDomain.OnEntry _onEntry = new();
+        private static readonly WorkflowDomain.OnTransitioned _onTransitioned = new();
+        private static readonly WorkflowDomain.OnTransitionCompleted _onTransitionCompleted = new();
+
         public bool CanFire(IStateMachineContext context,
             MethodCallExpression trigger, object?[] payload)
         {
@@ -69,25 +77,20 @@ namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
             {
 
                 // raise internal transition event
-                var onInternalElement = new WorkflowDomain.OnInternal();
                 callbackCoordinator.Dispatch(
-                    onInternalElement.Event(TransitionEventType.OnInternal, trigger)(),
-                    onInternalElement.Payload(payload)());
+                    _onInternal.Event(TransitionEventType.OnInternal, trigger)(),
+                    _onInternal.Payload(payload)());
             } 
             else
             {
                 // complete transition cycle events should be raised and  
                 // current state changes to trigger.Method.ReturnType
-                var onExitElement = new WorkflowDomain.OnExit();
-                var onEntryFromElement = new WorkflowDomain.OnEntryFrom();
-                var onEntryElement = new WorkflowDomain.OnEntry();
-                var onTransitionedElement = new WorkflowDomain.OnTransitioned();
                 IStateEventRouter router = context.GetStateEventRouter();
 
                 //  1. Exit from departure state
                 callbackCoordinator.Dispatch(
-                    onExitElement.Event(StateEventType.OnExit)(),
-                    onExitElement.Payload(router)());
+                    _onExit.Event(StateEventType.OnExit)(),
+                    _onExit.Payload(router)());
 
                 //  2. change current state
                 data.CurrentState = destinationState;
@@ -95,25 +98,24 @@ namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
 
                 //  3. raise OnTransitionedEvent
                 callbackCoordinator.Dispatch(
-                    onTransitionedElement.Event(TransitionEventType.OnTransitioned, trigger)(),
-                    onTransitionedElement.Payload([trigger])());
+                    _onTransitioned.Event(TransitionEventType.OnTransitioned, trigger)(),
+                    _onTransitioned.Payload([trigger])());
 
-                //  3. raise OnEntryFrom event
+                //  4. raise OnEntryFrom event
                 callbackCoordinator.Dispatch(
-                    onEntryFromElement.Event(TransitionEventType.OnEntryFrom, trigger)(),
-                    onTransitionedElement.Payload(payload)());
+                    _onEntryFrom.Event(TransitionEventType.OnEntryFrom, trigger)(),
+                    _onEntryFrom.Payload(payload)());
 
                 //  5. raise entry events
                 callbackCoordinator.Dispatch(
-                    onEntryElement.Event(StateEventType.OnEntry)(),
-                    onEntryElement.Payload(router)());
+                    _onEntry.Event(StateEventType.OnEntry)(),
+                    _onEntry.Payload(router)());
             }
 
             // always raise transition completed event
-            var onTransitionCompletedElement = new WorkflowDomain.OnTransitionCompleted();
             callbackCoordinator.Dispatch(
-                onTransitionCompletedElement.Event(TransitionEventType.OnTransitionCompleted, trigger)(),
-                onTransitionCompletedElement.Payload([trigger])());
+                _onTransitionCompleted.Event(TransitionEventType.OnTransitionCompleted, trigger)(),
+                _onTransitionCompleted.Payload([trigger])());
         }
     }
 }

@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Command.Integration.Environment\Command.Integration.Environment.csproj" />
     <ProjectReference Include="..\Command.Integration.Validation\Command.Integration.Validation.csproj" />
     <ProjectReference Include="..\Command.Integration.Workflow\Command.Integration.Workflow.csproj" />
+    <ProjectReference Include="..\PhoneCallSample\PhoneCallSample.csproj" />
   </ItemGroup>
 
 </Project>

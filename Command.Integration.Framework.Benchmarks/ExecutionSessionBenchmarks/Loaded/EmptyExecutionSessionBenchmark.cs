@@ -14,7 +14,7 @@
 //
 
 using BenchmarkDotNet.Attributes;
-using Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmarks.WithLoad;
+using Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmarks;
 
 namespace Command.Integration.Framework.Benchmarks.ExecutionSessionBenchmarks.Loaded
 {

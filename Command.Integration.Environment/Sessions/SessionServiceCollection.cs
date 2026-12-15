@@ -15,7 +15,9 @@
 
 using Command.Integration.Core;
 using Command.Integration.Core.Context;
+using Command.Integration.Core.Exceptions;
 using Command.Integration.Environment.Utility;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections;
 using System.Reflection;
@@ -86,8 +88,11 @@ namespace Command.Integration.Environment.Sessions
 
             }
 
+            var isExceptionalCondition = item.ServiceType.GetInterfaces()
+                .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IExceptionalCondition<>));
             var serviceLifeTime = (item.ServiceType == typeof(IContext)
-                || typeof(IModuleContext).IsAssignableFrom(item.ServiceType))
+                || typeof(IModuleContext).IsAssignableFrom(item.ServiceType)
+                || isExceptionalCondition)
                 ? ServiceLifetime.Transient : ServiceLifetime.Singleton;
 
             // 3. Default non-enveloped services: normalize to Singleton within the session boundary

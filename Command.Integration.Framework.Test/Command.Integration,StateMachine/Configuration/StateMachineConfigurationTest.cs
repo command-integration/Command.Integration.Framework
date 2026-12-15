@@ -16,9 +16,9 @@
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.FiniteStateMachine;
 using Microsoft.Extensions.DependencyInjection;
+using PhoneCallSample.Protocol;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Configuration
@@ -46,11 +46,14 @@ namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Co
             var nameService = Provider.GetRequiredService<INameService>();
             var machine = Provider.GetRequiredService<IStateMachine>();
             StateConfigurationData[] nonTerminalStates = [
+                    new(typeof(IOnHook)),
                     new(typeof(IOffHook)),
                     new(typeof(IRinging)),
                     new(typeof(IConnected)),
                     new(typeof(IOnHold),typeof(IConnected))];
             TriggerConfigurationData[] triggers = [
+                    new(((Expression<Func<IOnHook,Func<IOffHook>>>)
+                    (s=>s.DialTone)).SelectMethodExpression()),
                     new(((Expression<Func<IOffHook,Func<string,IRinging>>>)
                     (s=>s.CallDialed)).SelectMethodExpression()),
                     new(((Expression<Func<IOffHook,Action>>)
@@ -67,8 +70,8 @@ namespace Command.Integration.Framework.Test.Command.Integration.StateMachine.Co
                     (s=>s.UnmuteMicrophone)).SelectMethodExpression()),
                     new(((Expression<Func<IConnected,Func<IOnHold>>>)
                     (s=>s.PlaceOnHold)).SelectMethodExpression()),
-                    new(((Expression<Func<IConnected,Func<IOffHook>>>)
-                    (s=>s.LeftMessage)).SelectMethodExpression()),
+                    new(((Expression<Func<IConnected,Func<CallData>>>)
+                    (s=>s.HungUp)).SelectMethodExpression()),
                     new(((Expression<Func<IConnected,Action>>)
                     (s=>s.End)).SelectMethodExpression()),
                     new(((Expression<Func<IOnHold,Func<IConnected>>>)

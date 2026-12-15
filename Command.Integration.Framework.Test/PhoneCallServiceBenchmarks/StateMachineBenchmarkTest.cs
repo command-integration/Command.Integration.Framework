@@ -20,17 +20,22 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Command.Integration.Framework.Test.PhoneCallServiceBenchmarks
 {
-    public class StateMachineBenchmarkTest
+    public class StateMachineBenchmarkTest:IDisposable
     {
+        private PhoneCallStateMachineScenario _scenario = new PhoneCallStateMachineScenario();
+        public void Dispose()
+        {
+            _scenario.Dispose();
+        }
+
         [Fact]
         public void StateMachineBenchmark()
         {
             // arrange
-            var scenario = new PhoneCallStateMachineScenario();
-            scenario.Initialize();
+            _scenario.Initialize();
             
             // run test
-            scenario.Execute();
+            _scenario.Execute();
         }
     }
 }

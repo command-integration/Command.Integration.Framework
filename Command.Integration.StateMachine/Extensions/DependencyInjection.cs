@@ -24,8 +24,9 @@ namespace Command.Integration.StateMachine.Extensions
     {
         public static IServiceCollection AddStateMachineServices(this IServiceCollection services) 
         {
-            services.AddSingleton<IStateMachine,Machine>();
-            services.AddSingleton<IStateEventRouter, StateEventRouter>();
+            services.AddSingleton<Machine>();
+            services.AddSingleton<IStateMachine>(sp=>sp.GetRequiredService<Machine>());
+            services.AddSingleton<IStateEventRouter>(sp=>sp.GetRequiredService<Machine>());
             services.AddSingleton<IStateMachineContext, StateMachineContext>();
             services.AddTransient<IMachineStateHandler, MachineStateHandler>();
             services.AddTransient<ITransitionHandler, TransitionHandler>();

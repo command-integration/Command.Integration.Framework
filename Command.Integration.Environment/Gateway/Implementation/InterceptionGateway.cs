@@ -58,7 +58,8 @@ namespace Command.Integration.Environment.Gateway.Implementation
 
         public void Reset()
         {
-            throw new NotImplementedException();
+            throw new NotSupportedException(
+                $"{nameof(IInterceptionGateway)} could not be used in a stateless (singleton) pool.");
         }
 
         private void OnGate()

@@ -17,7 +17,6 @@ using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Environment.Configuration.Implementation;
 using Command.Integration.Environment.DTO;
-using Command.Integration.Environment.FrameworkValidationRules;
 using Command.Integration.Validation.ExceptionalConditions.Implementation;
 
 namespace Command.Integration.Environment.Configuration.ModuleValidationRules
@@ -35,11 +34,11 @@ namespace Command.Integration.Environment.Configuration.ModuleValidationRules
             var predicate = typeof(ICallbackCoordinator).GetMethod(
                 nameof(ICallbackCoordinator.IsCompatibleRoute))!;
             var descriptor = new ValidationConfigurationData(
-                typeof(IBridgeTriggerBuilder),
+                typeof(ICallbackCoordinator),
                 method,
                 t => t.Coherent()
                     .WithArgument(
-                        typeof(IBridgeTriggerBuilder),
+                        typeof(ICallbackCoordinator),
                         predicate,
                         ["routingMethod", "route"])
                     .ThrowWhen(typeof(Coherent<>))

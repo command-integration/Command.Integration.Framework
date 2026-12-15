@@ -13,7 +13,8 @@
 // limitations under the License.
 //
 
-using Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmarks.WithLoad;
+using Command.Integration.Core;
+using Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmarks;
 
 namespace Command.Integration.Framework.Test.ExecutionSessionBenchmarks
 {
@@ -36,6 +37,8 @@ namespace Command.Integration.Framework.Test.ExecutionSessionBenchmarks
         [Fact]
         public void TerminalSessionTest()
         {
+            DebugSettings.ExecuteIf = true;
+
             var scenario = new TerminalExecutionSessionScenario();
 
             scenario.Initialize();
@@ -61,6 +64,8 @@ namespace Command.Integration.Framework.Test.ExecutionSessionBenchmarks
         [Fact]
         public void SevenNonTerminalSessionTest()
         {
+            DebugSettings.ExecuteIf = true;
+
             var scenario = new MultipleNonTerminalExecutiveSessionScenario();
 
             scenario.Initialize();

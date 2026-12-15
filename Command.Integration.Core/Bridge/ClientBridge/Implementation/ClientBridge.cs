@@ -177,7 +177,8 @@ namespace Command.Integration.Core.Bridge.ClientBridge.Implementation
 
         public void Reset()
         {
-            context.Reset();
+            throw new NotSupportedException($"{nameof(IClientBridge)} object can't be used in a " +
+                $"stateless (singleton) pool.");
         }
     }
 }

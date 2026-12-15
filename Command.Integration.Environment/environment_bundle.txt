@@ -1,0 +1,2534 @@
+﻿
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Sessions\ExecutionSession.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Context;
+using Command.Integration.Core.Data;
+using Command.Integration.Core.DTO;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Core.Extensions;
+using Command.Integration.Core.NameService;
+using Command.Integration.Core.Time;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Pool;
+using Command.Integration.Environment.Pool.Implementation;
+using Command.Integration.StateMachine.FiniteStateMachine;
+using Command.Integration.Validation.ExceptionalConditions.Builders;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using Command.Integration.Validation.ExceptionBuilder;
+using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Sessions
+{
+    public sealed class ExecutionSession
+        : IEnvironmentContext, IDisposable
+    {
+        private readonly Dictionary<Type, IServicePool> _servicePools = [];
+        private readonly ServiceProvider _sessionProvider;
+
+        private readonly IReadOnlyList<Type> _transientServices = [typeof(IContext)];
+
+        // For each stateless type resolve a single instance and keep it stored  
+        // to enable the session provider provide it throughout the session
+        private readonly Dictionary<Type, object> _preWarmedFacades = [];
+        public ExecutionSession(
+            IReadOnlyDictionary<Type, ConstructorInfo> proxyFactories,
+            IReadOnlyList<Type> exceptionalConditions,
+            Action<IServiceCollection> registerSessionServices,
+            IReadOnlyList<PoolDescriptor> poolDescriptors)
+        {
+            // 1. Wrap IServiceCollection to intercept registrations and enforce
+            // raw vs. proxy rules
+            var sessionServices = new SessionServiceCollection(
+                proxyFactories, [.. poolDescriptors.Select(d => d.ServiceInterface)]);
+
+            // 2. register execution session as IEnvironmentContext
+            sessionServices.AddSingleton<IEnvironmentContext>(this);
+
+            // 3. Add all discovered ExceptionalConditions
+            foreach (var exceptionalCondition in exceptionalConditions)
+            {
+                sessionServices.AddSingleton(exceptionalCondition);
+            }
+            sessionServices.AddSingleton(typeof(ExceptionalCondition<>));
+
+            // 4. Allow the client to register ONLY the modules, contexts, and
+            // handlers for this chain
+            registerSessionServices(sessionServices);
+
+            // 5. Build isolated session micro-providers
+            _sessionProvider = sessionServices.BuildServiceProvider();
+
+            // 6. Identify services required to define pool services
+            Type[] servicePoolDependencies = [
+                typeof(IStoredSettings<Type>), typeof(INameService),
+                typeof(IConfiguration), typeof(ICallbackCoordinatorInternal),
+                typeof(IBridgeBuilder), typeof(ICommandClock),
+                typeof(IDataChannel<FSMInput>), typeof(IStateMachine), 
+                typeof(IValidationRuleBuilder), typeof(ICallbackCoordinator),
+                typeof(IDelegateSelector), typeof(IParameterSelector),
+                typeof(IArgumentBuilder)
+            ];
+
+            // 6. Pre-warm the minimum set of services required to define service pools
+            foreach (var servicePoolDependency in servicePoolDependencies)
+            {
+                _preWarmedFacades[servicePoolDependency] = _sessionProvider
+                .GetRequiredService(servicePoolDependency);
+            }
+
+            // 6. Setup the requested service pools
+            foreach (var pool in poolDescriptors)
+            {
+                _servicePools.Add(pool.ServiceInterface, pool.Factory(_sessionProvider));
+            }
+
+            // 7. Build the  IExceptionalService pool automatically
+            _servicePools.Add(
+                typeof(IExceptionalCondition<>),
+                new ExceptionalConditionPool(_sessionProvider));
+
+        }
+
+        // This operation is executed after all configuration tasks are executed and
+        // associated events are received populating pools with the needed
+        // configuration settings
+        public void Initialize(params Type[] entryFaçadeTypes)
+        { 
+            // 1. Pre-warm only the explicit entry facades participating in this session's boundary
+            foreach (var façadeType in entryFaçadeTypes)
+            {
+                _preWarmedFacades[façadeType] = _sessionProvider.GetRequiredService(façadeType);
+            }
+        }
+
+        public TService GetRequiredService<TService>()
+            where TService : class
+        {
+            _preWarmedFacades.TryGetValue(typeof(TService), out object? service);
+            return (TService)(service ?? throw new ArgumentException(
+                $"The Service {typeof(TService).GetFullName()} " +
+                "has not been registered."));
+        }
+
+        public TService GetRequiredKeyedService<TService>(object? key)
+        {
+            var leaseKey = new SessionLeaseKey(typeof(TService), key);
+            if(_servicePools.TryGetValue(typeof(TService), out var servicePool))
+            {
+                return (TService)servicePool.GetService(leaseKey);
+            }
+            throw new ArgumentException($"No service is available for the '{key}' key.");
+        }
+
+        public void Dispose()
+        {
+            _preWarmedFacades.Clear();
+            foreach(var pool in _servicePools.Values) {
+                pool.Clear();
+            }
+            _sessionProvider.Dispose();
+        }
+
+        public TModule GetModule<TModule>() where TModule : class
+        {
+            return (TModule)GetModule(typeof(TModule));
+        }
+
+        public object GetModule(Type moduleType)
+        {
+            if (_preWarmedFacades.TryGetValue(moduleType, out object? instance))
+            {
+                return instance;
+            }
+            return (instance ?? throw new ArgumentException(
+                    $"The Service {moduleType.GetFullName()} has not been registered."));
+        }
+
+        public TModule GetModule<TModule>(
+            string clientId, string protocolId) where TModule : class
+        {
+            return (TModule)GetModule(
+                typeof(TModule), clientId, protocolId);
+        }
+
+        public object GetModule(
+            Type moduleType, string clientId, string protocolId)
+        {
+            var leaseKey = new SessionLeaseKey(moduleType, protocolId, clientId);
+            if (_servicePools.TryGetValue(moduleType, out var servicePool))
+            {
+                return servicePool.GetService(leaseKey);
+            }
+            throw new ArgumentException($"No service is available for the '{leaseKey}' key.");
+        }
+
+        public TModule GetModule<TModule>(object key)
+        {
+            return (TModule)GetModule(typeof(TModule), key);
+        }
+
+        public object GetModule(Type moduleType, object key)
+        {
+            SessionLeaseKey leaseKey = new SessionLeaseKey(moduleType, key);
+            if (_servicePools.TryGetValue(moduleType, out var servicePool))
+            {
+                return servicePool.GetService(leaseKey);
+            }
+            throw new ArgumentException($"No service is available for the '{key}' key.");
+        }
+        public TModule GetModule<TModule>(string protocolId)
+        {
+            return (TModule)GetModule(typeof(TModule),protocolId);
+        }
+
+
+        public object GetModule(Type moduleType, string protocolId)
+        {
+            SessionLeaseKey leaseKey = new SessionLeaseKey(moduleType, protocolId);
+            if (_servicePools.TryGetValue(moduleType, out var servicePool))
+            {
+                return servicePool.GetService(leaseKey);
+            }
+            throw new ArgumentException($"No service is available for the '{leaseKey}' key.");
+        }
+
+        internal IEnumerable<ISessionConfigurationBuilder> ResolveAllConfigurationBuilders()
+        {
+            throw new NotImplementedException();
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Sessions\ExecutionSessionBuilder.cs ===
+
+using Castle.Components.DictionaryAdapter.Xml;
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.DTO;
+using Command.Integration.Environment.Configuration;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Gateway.Implementation;
+using Command.Integration.Environment.Pool;
+using Command.Integration.Environment.Pool.Implementation;
+using Command.Integration.Environment.Utility;
+using Microsoft.Extensions.DependencyInjection;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Sessions;
+
+public sealed class ExecutionSessionBuilder
+{
+    private readonly List<PoolDescriptor> _poolDescriptors = [];
+    private readonly List<Action<ExecutionSession>> _configurationActions = [];
+    private Type[]? _sessionModuleFacades;
+    private Action<IServiceCollection>? _serviceRegistryAction;
+    private ExecutionSessionBuilder()
+    {
+    }
+
+    public static ExecutionSessionBuilder Create()
+    {
+        return new ExecutionSessionBuilder();
+    }
+
+    public ExecutionSessionBuilder RegisterSessionServices(Action<IServiceCollection> serviceRegistryAction)
+    {
+        _serviceRegistryAction = serviceRegistryAction;
+        return this;
+    }
+
+    private PooledElement<TService> PoolElementFactory<TService, TImplementation>(
+        IServiceProvider serviceProvider,
+        Func<IServiceProvider, PooledElement<TService>> outSideSource)
+        where TImplementation : class, IConfigurable
+        where TService : class
+    {
+        bool isEnvelopedService = EnvelopeProxyFactoryRegistry.TryGetFactory(typeof(TService), out _);
+        if (isEnvelopedService)
+        {
+            return new PooledElement<TService>(
+                serviceProvider.GetRequiredService<TImplementation>(),
+                serviceProvider.GetRequiredService<TService>());
+        }
+        return outSideSource(serviceProvider);
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService>(
+        int nInstances,
+        Func<IServiceProvider, (object key, TService implementation)[]> instancesFactory)
+        where TService : class
+    {
+        _poolDescriptors.Add(CreatePoolDescriptor(
+            nInstances, instancesFactory));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService, TImplementation>(
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        _poolDescriptors.Add(new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            1,
+            CreatePoolFactory<TService,TImplementation>(
+                subscription,settingFilter)));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddServicePool<TService, TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        _poolDescriptors.Add(new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            initialCapacity,
+            CreatePoolFactory<TService, TImplementation>(
+                initialCapacity, subscription, settingFilter)));
+        return this;
+    }
+
+    public ExecutionSessionBuilder AddSessionFacades(Type[] serviceTypes)
+    {
+        _sessionModuleFacades = serviceTypes;
+        return this;
+    }
+
+    public ExecutionSessionBuilder ApplyConfigurationAction(
+        Action<ExecutionSession> configurtionAction)
+    {
+        _configurationActions.Add(configurtionAction);
+        return this;
+    }
+
+    public ExecutionSession Build()
+    {
+        // 1. Get configuration catalog;
+        var cachedCatalog = DomainConfigurationScanner.ScanAppDomain();
+
+        // 2. Identify the set of proxies required to apply the configured
+        // interception actions
+        Dictionary<Type, ConstructorInfo> proxyConstructors = GetProxyConstructors();
+
+        // 3. Instantiate an ExecutionSession
+        var session = new ExecutionSession(
+            proxyConstructors,
+            cachedCatalog.ExceptionalConditions,
+            _serviceRegistryAction!,
+            _poolDescriptors);
+
+        // 4. Run each of the configuration actions
+        foreach (var configurationAction in _configurationActions)
+        {
+            configurationAction(session);
+        }
+
+        // 5. Initialize the session so that all required services are resolved and
+        // ready for the warm execution cascade
+
+        session.Initialize(_sessionModuleFacades!);
+        // 4. Register any remaining proxy factories.
+        // NOTE: this can be done only interception gateway pool have been populated
+        // through configuration events generated by the execution of configuration
+        // actions.
+        //DomainConfigurationScanner.RegisterProxyFactories();
+
+        return session;
+    }
+
+    private static Dictionary<Type, ConstructorInfo> GetProxyConstructors()
+    {
+        DiscoveredInterceptionCatalog cachedCatalog = DomainConfigurationScanner.ScanAppDomain();
+        return cachedCatalog.GetRequiredProxies()
+            .SelectMany(kvp => kvp.Value.Select(
+                d => KeyValuePair.Create(d.ModuleType, d.ProxyConstructor)))
+            .Distinct()
+            .ToDictionary();
+    }
+
+    public PoolDescriptor CreatePoolDescriptor<TService>(
+        int nInstances,
+        Func<IServiceProvider,(object key, TService service)[]> instancesFactory)
+        where TService : class
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(object),
+            nInstances,
+            sp => new ServicePool<object,TService>([
+                ..instancesFactory(sp).Select( ks => 
+                    (
+                        key: new SessionLeaseKey(typeof(TService),ks.key),
+                        service: new PooledElement<TService>(
+                            null,
+                            ks.service)
+                    ))
+            ]));
+    } 
+
+    public PoolDescriptor CreatePoolDescriptor<TService,TImplementation>(
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter,
+        Func<IServiceProvider, IServicePool> factory)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            1, CreatePoolFactory<TService, TImplementation>(
+                subscription, settingFilter));
+    }
+
+    public PoolDescriptor CreatePoolDescriptor<TService,TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> settingFilter,
+        Func<IServiceProvider, IServicePool> factory)
+        where TService : class
+        where TImplementation : class, IConfigurable
+    {
+        return new PoolDescriptor(
+            typeof(TService),
+            typeof(TImplementation),
+            initialCapacity, 
+            CreatePoolFactory<TService, TImplementation>(
+                initialCapacity, subscription, settingFilter));
+    }
+
+    private Func<IServiceProvider, IServicePool> CreatePoolFactory<TService, TImplementation>(
+    Action<ICallbackCoordinator, IServicePool> subscription,
+    Func<ConfigurationSetting, bool> filter)
+    where TService : class
+    where TImplementation : class, IConfigurable
+    {
+        return (sp) =>
+        {
+            var cbCoordinator = sp.GetRequiredService<ICallbackCoordinator>();
+            var pooledElements = CreatePoolElement<TService,TImplementation>(sp,1);
+            IServicePool pool = new ServicePool<string, TService>(
+                pooledElements[0],
+                cbCoordinator,
+                filter);
+            subscription(cbCoordinator, pool);
+            return pool;
+        };
+    }
+
+    private Func<IServiceProvider, IServicePool> CreatePoolFactory<TService,TImplementation>(
+        int initialCapacity,
+        Action<ICallbackCoordinator, IServicePool> subscription,
+        Func<ConfigurationSetting, bool> filter)
+        where TService : class
+        where TImplementation: class, IConfigurable
+    {
+        return (sp) =>
+        {
+            var cbCoordinator = sp.GetRequiredService<ICallbackCoordinator>();
+            var poolElements = CreatePoolElement<TService, TImplementation>(sp, initialCapacity);
+            IServicePool pool = new ServicePool<string, TService>(
+                poolElements,
+                cbCoordinator,
+                filter);
+            subscription(cbCoordinator, pool);
+            return pool;
+        };
+    }
+
+    private static PooledElement<TService>[] CreatePoolElement<TService,TImplementation>(
+        IServiceProvider serviceProvider, int initialCapacity)
+        where TService : class
+        where TImplementation: class, IConfigurable
+    {
+        EnvelopeProxyFactoryRegistry.TryGetFactory(typeof(TService), out var proxyFactory); 
+        return [.. Enumerable.Range(0, initialCapacity).Select(_ =>
+        {
+            TImplementation rawInstance = serviceProvider.GetRequiredService<TImplementation>();
+            TService exposedInstance;
+            if (typeof(TService).IsInterface &&
+                typeof(TImplementation) is not null &&
+                !typeof(IKernelService).IsAssignableFrom(typeof(TService)) &&
+                GetProxyConstructors().TryGetValue(typeof(TService), out var proxyConstructor))
+            {
+                var interceptionGateway = serviceProvider.GetRequiredService<IInterceptionGateway>();
+
+                if (proxyFactory is not null)
+                {
+                    exposedInstance = (TService)proxyFactory(rawInstance, interceptionGateway);
+                }
+                else
+                {
+                    var envelopeFactory = ConfigurationHelpers.CreateEnvelopeProxy(
+                        typeof(TService), proxyConstructor, typeof(TImplementation));
+                    exposedInstance = (TService)envelopeFactory(serviceProvider);
+                }
+            }
+            else
+            {
+                exposedInstance = (TService)(IConfigurable)rawInstance;
+            }
+            return new PooledElement<TService>(rawInstance, exposedInstance);
+        })];
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Sessions\SessionServiceCollection.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Context;
+using Command.Integration.Environment.Utility;
+using Microsoft.Extensions.DependencyInjection;
+using System.Collections;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Sessions
+{
+    internal sealed class SessionServiceCollection(
+        IReadOnlyDictionary<Type,ConstructorInfo> proxyFactories,
+        IReadOnlyList<Type> pooledServiceTypes) : IServiceCollection
+    {
+        private readonly IServiceCollection _inner = new ServiceCollection();        
+        
+        public void Add(ServiceDescriptor item)
+        {
+            // Map Scoped -> Singleton (the session IS the scope), while preserving Transient (like IContext) untouched
+            var effectiveLifetime = item.Lifetime == ServiceLifetime.Scoped
+                ? ServiceLifetime.Singleton
+                : item.Lifetime;
+
+            bool isPooled = pooledServiceTypes.Contains(item.ServiceType)
+                || (item.ImplementationType is not null 
+                    && pooledServiceTypes.Contains(item.ImplementationType));
+
+            // 1. POOLED SERVICES: Register concrete type as Transient so each pool slot gets a distinct raw instance.
+            //    Do NOT register a standalone interface factory that creates a second raw instance.
+            if (isPooled && item.ImplementationType is not null)
+            {
+                _inner.Add(new ServiceDescriptor(
+                    item.ImplementationType,
+                    item.ImplementationType,
+                    ServiceLifetime.Transient));
+                return;
+            }
+
+
+            // 2. NON-POOLED SERVICES (Stateless / Singletons): Enforce Singleton so raw & enveloped share one instance.
+            if (item.ServiceType.IsInterface &&
+                item.ImplementationType is not null &&
+                !typeof(IKernelService).IsAssignableFrom(item.ServiceType) &&
+                proxyFactories.TryGetValue(item.ServiceType, out var proxyConstructor))
+            {
+                if (item.ImplementationType is not null)
+                {
+                    var concreteType = item.ImplementationType;
+                    var envelope = ConfigurationHelpers.CreateEnvelopeProxy(item.ServiceType, proxyConstructor, concreteType);
+
+                    _inner.Add(new ServiceDescriptor(concreteType, concreteType, ServiceLifetime.Singleton));
+                    _inner.Add(new ServiceDescriptor(
+                        item.ServiceType,
+                        envelope,
+                        effectiveLifetime));
+                    return;
+                }
+
+                if (item.ImplementationFactory is not null)
+                {
+                    var originalFactory = item.ImplementationFactory;
+
+                    _inner.Add(new ServiceDescriptor(
+                        item.ServiceType,
+                        sp => ConfigurationHelpers.CreateEnvelopeProxy(
+                            item.ServiceType,
+                            proxyConstructor,
+                            originalFactory(sp).GetType()),
+                        effectiveLifetime));
+                    return;
+                }
+
+            }
+
+            var serviceLifeTime = (item.ServiceType == typeof(IContext)
+                || typeof(IModuleContext).IsAssignableFrom(item.ServiceType))
+                ? ServiceLifetime.Transient : ServiceLifetime.Singleton;
+
+            // 3. Default non-enveloped services: normalize to Singleton within the session boundary
+            if (item.ImplementationType is not null)
+            {
+                _inner.Add(new ServiceDescriptor(item.ServiceType, item.ImplementationType, serviceLifeTime));
+            }
+            else
+            {
+                _inner.Add(item);
+            }
+        }
+
+        public ServiceDescriptor this[int index] { get => _inner[index]; set => _inner[index] = value; }
+
+        public int Count => _inner.Count;
+
+        public bool IsReadOnly => _inner.IsReadOnly;
+        public void Clear() => _inner.Clear();
+        public bool Contains(ServiceDescriptor item) => _inner.Contains(item);
+        public void CopyTo(ServiceDescriptor[] array, int arrayIndex) => _inner.CopyTo(array, arrayIndex);
+        public IEnumerator<ServiceDescriptor> GetEnumerator() => _inner.GetEnumerator();
+        public int IndexOf(ServiceDescriptor item) => _inner.IndexOf(item);
+        public void Insert(int index, ServiceDescriptor item) => _inner.Insert(index, item);
+        public bool Remove(ServiceDescriptor item) => _inner.Remove(item);
+        public void RemoveAt(int index) => _inner.RemoveAt(index);
+        IEnumerator IEnumerable.GetEnumerator() => _inner.GetEnumerator();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\IExceptionalConditionFactory.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.DTO;
+
+namespace Command.Integration.Environment.Pool
+{
+    public interface IExceptionalConditionFactory
+    {
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\IPoolConfigurationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Pool
+{
+    public interface IPoolConfigurationHandler<TKey, TService>
+        : IDisposable
+        where TKey : notnull
+        where TService : class
+    {
+        void Configure(TKey key, PooledElement<TService> instance);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\IPooledStateful.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+namespace Command.Integration.Environment.Pool
+{
+    public interface IPooledStateful
+    {
+        void ApplyConfiguration(object configurationId, object configurationPayload);
+        void StripConfiguration();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\IServicePool.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.DTO;
+using Command.Integration.Environment.DTO;
+namespace Command.Integration.Environment.Pool
+{
+    public interface IServicePool
+    {
+        void Clear();
+        object GetService(SessionLeaseKey leaseKey);
+        void ConfigSettingReadyHandler(object protocolId, ConfigurationSetting setting);
+    }
+
+    public interface IServicePool<TService>
+        : IServicePool
+        where TService : class
+    {
+        TService GetService(SessionLeaseKey key);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\Implementation\ExceptionalConditionPool.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.DTO;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Command.Integration.Environment.Pool.Implementation
+{
+    internal class ExceptionalConditionPool
+        : IServicePool
+    {
+        private readonly IServiceProvider _serviceProvider;
+        private readonly GenericConditionPoolProvisioner _provisioner = new(typeof(ExceptionalCondition<>));
+        private readonly ICallbackCoordinator _callbackCoordinator;
+        private readonly Dictionary<SessionLeaseKey, object> _exceptionalConditions = [];
+        public ExceptionalConditionPool(IServiceProvider serviceProvider)
+        {
+            _serviceProvider = serviceProvider;
+            _callbackCoordinator = serviceProvider.GetRequiredService<ICallbackCoordinator>();
+            _callbackCoordinator.Subscribe<
+                ConfigurationDomain.OnExceptionalConditionCreated,
+                Action<string, ConfigurationSetting>, ExceptionalConditionPool>(
+                e => e.ExceptionalConditionCreated,
+                p => p.ConfigSettingReadyHandler, this);
+        }
+
+        public void Clear()
+        {
+            _callbackCoordinator.Unsubscribe(this);
+            _exceptionalConditions.Clear();
+        }
+
+        public void ConfigSettingReadyHandler(object protocolId, ConfigurationSetting setting)
+        {
+            if (setting is ExceptionalConditionArgumentCollection conditionSetting)
+            {
+                Type serviceType = typeof(IExceptionalCondition<>)
+                    .MakeGenericType(conditionSetting.ExceptionType);
+                SessionLeaseKey leaseKey = new(serviceType, conditionSetting.ConditionId);
+                if (!_exceptionalConditions.ContainsKey(leaseKey))
+                {
+                    _exceptionalConditions.Add(leaseKey,
+                        _provisioner.CreateBlankAdapterForException(
+                            conditionSetting.ExceptionType, _serviceProvider)!);
+                }
+            }
+        }
+
+        public object GetService(SessionLeaseKey leaseKey)
+        {
+            _exceptionalConditions.TryGetValue(leaseKey, out var instance);
+            return instance ?? throw new InvalidOperationException(
+                "The requested service is not available. Make sure it has been configured");
+        }
+
+        public TService GetService<TService>(SessionLeaseKey leaseKey)
+        {
+            return (TService)GetService(leaseKey);
+        }
+
+        private void OnExceptionalConditionCreatedHandler(
+            string conditionId, ConfigurationSetting setting)
+        {
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\Implementation\GenericConditionPoolProvisioner.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
+
+namespace Command.Integration.Environment.Pool.Implementation
+{
+    public sealed class GenericConditionPoolProvisioner
+    {
+        // Global cache across sessions: TException -> compiled factory creating blank MasterExceptionalCondition<TException>
+
+        private static readonly ConcurrentDictionary<Type, Func<IServiceProvider, object>> _closedFactories = new();
+        private readonly Type _openGenericAdapterType; // e.g., typeof(MasterExceptionalCondition<>)
+
+        public GenericConditionPoolProvisioner(Type openGenericAdapterType)
+        {
+            if (!openGenericAdapterType.IsGenericTypeDefinition)
+                throw new ArgumentException("Expected an open generic type definition.", nameof(openGenericAdapterType));
+
+            _openGenericAdapterType = openGenericAdapterType;
+        }
+
+        public object CreateBlankAdapterForException(Type exceptionType, IServiceProvider sessionProvider)
+        {
+            var factory = _closedFactories.GetOrAdd(exceptionType, exType =>
+            {
+                Type closedType = _openGenericAdapterType.MakeGenericType(exType);
+                return CompileConstructorFactory(closedType);
+            });
+
+            return factory(sessionProvider);
+        }
+
+        private static Func<IServiceProvider, object> CompileConstructorFactory(Type closedType)
+        {
+            // acquires registered service
+            var spParam = Expression.Parameter(typeof(IServiceProvider), "sp");
+            var getServiceMethod = typeof(IServiceProvider).GetMethod(nameof(IServiceProvider.GetService))!;
+            var callGetService = Expression.Call(spParam, getServiceMethod, Expression.Constant(closedType));
+
+            return Expression.Lambda<Func<IServiceProvider, object>>(
+                callGetService, spParam).Compile();
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Pool\Implementation\ServicePool.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.DTO;
+using Command.Integration.Core.Extensions;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.Gateway.Implementation;
+namespace Command.Integration.Environment.Pool.Implementation
+{
+    public class ServicePool<TKey, TService>
+        : IServicePool<TService>, IDisposable
+        where TKey : notnull
+        where TService : class
+    {
+        private readonly PooledElement<TService>? _singleton;
+        private readonly Dictionary<TKey, ConfigurationSetting> _registeredSettings = [];
+        private readonly Func<ConfigurationSetting, bool>? _settingDiscriminator;
+        private readonly Stack<PooledElement<TService>>? _blankInstances;
+        private readonly Dictionary<SessionLeaseKey, PooledElement<TService>> _configuredServices = [];
+        private readonly ICallbackCoordinator? _callbackCoordinator;
+
+        public ServicePool(
+            PooledElement<TService>[] instances,
+            ICallbackCoordinator cbCoordinator,
+            Func<ConfigurationSetting, bool>? settingDiscriminator)
+        {
+            _blankInstances = new(instances);
+            _callbackCoordinator = cbCoordinator;
+            _settingDiscriminator = settingDiscriminator;
+        }
+
+        public ServicePool(
+            (SessionLeaseKey key, PooledElement<TService> service)[] instances)
+        {
+            _configuredServices = instances.ToDictionary(
+                instance=>(instance.key), 
+                instance=>instance.service);
+        }
+
+        public ServicePool(
+            PooledElement<TService> singleton, 
+            ICallbackCoordinator cbCoordinator,
+            Func<ConfigurationSetting, bool>? settingDiscriminator)
+        {
+            _singleton = singleton;
+            _callbackCoordinator = cbCoordinator;
+            _settingDiscriminator = settingDiscriminator;
+        }
+
+        public TService GetService(SessionLeaseKey key)
+        {
+            if (key.ServiceType != typeof(TService))
+            {
+                throw new ArgumentException($"This is a {typeof(TService).Name} pool service. " +
+                    $"Lease requires {key.ServiceType.Name} service pool.", nameof(key));
+            }
+            PooledElement<TService>? instance;
+
+            // identify if this is a configurable service, or a keyed service pool
+            if (_callbackCoordinator != null)
+            {
+                if (key.StateOrKey.GetType() != typeof(TKey)
+                || key.ServiceType != typeof(TService))
+                {
+                    throw new ArgumentException(
+                        $"{nameof(key.StateOrKey)} should be {typeof(TKey).GetFullName()}" +
+                        $" and {nameof(key.ServiceType)} should be " +
+                        $"{typeof(TService).GetFullName}.");
+                }
+
+                // identify if this is a sequence order dependent, multi-operational
+                // (state-full) or a singleton (stateless) services 
+                if (_singleton == null)
+                {
+                    // check if a leased instance is satisfies the lease request
+                    if (!_configuredServices.TryGetValue(key, out instance))
+                    {
+                        if (_blankInstances!.Count == 0)
+                        {
+                            ReleaseConfiguredServices();
+                        }
+                        instance = _blankInstances!.Pop();
+                        Configure((TKey)key.StateOrKey, instance);
+                        _configuredServices.Add(key, instance);
+                    }
+                }
+                else
+                {
+                    // this is a singleton service which may required resetting to
+                    // the requested protocol
+                    instance = _singleton;
+                    Configure((TKey)key.StateOrKey, instance);
+                }
+            }
+            else
+            {
+                // this is a keyed service
+                if (!_configuredServices.TryGetValue(key, out instance))
+                {
+                    throw new InvalidOperationException($"No service was registered for {key}.");
+                }
+            }
+
+            if (instance is null)
+            {
+                throw new InvalidOperationException($"Unable to lease the requested (lease-key: {key}) " +
+                    $"{typeof(TService).Name} service.");
+            }
+            return instance.Service;
+        }
+
+        private void ReleaseConfiguredServices()
+        {
+            throw new InvalidOperationException($"Service pool is exhausted!");
+        }
+
+        public void Clear()
+        {
+            Dispose();
+        }
+
+        object IServicePool.GetService(SessionLeaseKey leaseKey)
+        {
+            return GetService(leaseKey);
+        }
+
+
+        public void Configure(TKey protocolId, PooledElement<TService> instance)
+        {
+            if (instance.Raw != null && instance.Raw!.Protocol != null 
+                && instance.Raw!.Protocol!.Equals(protocolId))
+            {
+                instance.Raw!.Reset();
+            }
+            if (_registeredSettings.TryGetValue(protocolId, out var setting))
+            {
+                instance.Raw!.Configure(setting);
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    $"The required protocol: {protocolId} has not been registered. " +
+                    $"Make sure relevant configuration event has been raised.");
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_callbackCoordinator != null)
+            {
+                _callbackCoordinator.Unsubscribe(this);
+            }
+            _registeredSettings.Clear();
+            _configuredServices.Clear();
+            if (_blankInstances != null)
+            {
+                _blankInstances.Clear();
+            }
+        }
+
+        public void ConfigSettingReadyHandler(object protocolId, ConfigurationSetting setting)
+        {
+            if (_settingDiscriminator is null
+                || _settingDiscriminator(setting))
+            {
+                _registeredSettings[(TKey)protocolId] = setting;
+            }
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ConfigurationConstants.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+namespace Command.Integration.Environment.Configuration
+{
+    public static class ConfigurationConstants
+    {
+        public const string EXCEPTION_BUILDER = "ExceptionBuilder";
+        public const string PHONE_CALL = "PhoneCall";
+
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\DomainConfigurationScanner.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Core.Extensions;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using System.Linq.Expressions;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public static class DomainConfigurationScanner
+    {
+        private static DiscoveredInterceptionCatalog? _cachedCatalog;
+
+        /// <summary>
+        /// Scans all loaded domain assemblies once at startup to discover validation rules
+        /// and IInterceptionGateway strategies for wrappable service interfaces.
+        /// </summary>
+        public static DiscoveredInterceptionCatalog ScanAppDomain()
+        {
+            if (_cachedCatalog is not null)
+            {
+                return _cachedCatalog;
+            }
+
+            var exceptionalConditions = new List<Type>();
+            var proxyTypes = new Dictionary<Type, Type>();
+            var gatewayStrategies = new List<Type>();
+            var validationRules = new Dictionary<Type, Type>();
+            var interceptionActions = new List<Type>();
+            var loadedNames = new HashSet<string>(
+
+            AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name!),
+            StringComparer.OrdinalIgnoreCase);
+
+            var queue = new Queue<Assembly>(AppDomain.CurrentDomain.GetAssemblies()
+                .Where(a => !a.IsDynamic && a.FullName is not null &&
+                            !a.FullName.StartsWith("System") && !a.FullName.StartsWith("Microsoft")));
+
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+                foreach (var refName in current.GetReferencedAssemblies())
+                {
+                    if (refName.Name is null || loadedNames.Contains(refName.Name)) continue;
+                    if (refName.Name.StartsWith("System") || refName.Name.StartsWith("Microsoft") ||
+                        refName.Name == "netstandard" || refName.Name == "mscorlib") continue;
+
+                    try
+                    {
+                        var loaded = Assembly.Load(refName);
+                        loadedNames.Add(refName.Name);
+                        queue.Enqueue(loaded);
+                    }
+                    catch
+                    {
+                        // Ignore optional/platform-specific references that cannot be loaded
+                    }
+                }
+            }
+
+            var domainAssemblies = AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic &&
+                a.FullName is not null &&
+                !a.FullName.StartsWith("System") &&
+                !a.FullName.StartsWith("Microsoft") &&
+                !a.FullName.StartsWith("mscorlib") &&
+                !a.FullName.StartsWith("netstandard"));
+
+            foreach (var assembly in domainAssemblies)
+            {
+                Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    types = ex.Types.Where(t => t is not null).ToArray()!;
+                }
+                foreach (var type in types)
+                {
+                    if (!type.IsClass || type.IsAbstract) continue;
+
+                    // 1. Discover Proxy implementation of the target type;
+                    if(IsProxyType(type, out Type? target))
+                    {
+                        if (!proxyTypes.ContainsKey(target!))
+                        {
+                            proxyTypes.Add(target!, type);
+                        }
+                    }
+
+                    // 2. Discover IInterceptionGateway strategy implementations bound to a target interface
+                    if (IsInterceptionStrategy(type))
+                    {
+                        gatewayStrategies.Add(type);
+                    }
+
+                    // 3. Discover Validation Rule implementations bound to a target interface or payload
+                    if (IsValidationRuleType(type, out Type? validationTarget))
+                    {
+                        validationRules.Add(validationTarget!, type);
+                    }
+
+                    //  4. Discover IInterceptionAction implementations
+                    if (IsInterceptionAction(type))
+                    {
+                        interceptionActions.Add(type);
+                    }
+
+                    // 5. Discover IExceptionalCondition<TException> implementations
+                    if (IsExceptionalCondition(type))
+                    {
+                        exceptionalConditions.Add(type);
+                    }
+                }
+            }
+
+            _cachedCatalog = new DiscoveredInterceptionCatalog(
+                exceptionalConditions,
+                proxyTypes,
+                gatewayStrategies,
+                validationRules,
+                interceptionActions);
+
+            return _cachedCatalog;
+        }
+
+        private static bool IsExceptionalCondition(Type type)
+        {
+            return !type.Name.StartsWith("ExceptionalCondition")
+                && type.IsGenericType 
+                && type.IsGenericTypeDefinition
+                && type.GetInterfaces().Any(
+                    i => i.Name.StartsWith("IExceptionalCondition"));
+        }
+
+        private static bool IsInterceptionAction(Type type)
+        {
+            return type.GetInterfaces()
+                .Any(i => i.Equals(typeof(IInterceptionAction)));
+        }
+
+        private static bool IsInterceptionStrategy(
+            Type type)
+        {
+            // strategies are sub-classes of InterceptionGatewayStrategyBase
+            return type.GetInterfaces()
+                .Any(i => i.Equals(typeof(IInterceptionGatewayStrategy)));
+        }
+
+        private static bool IsValidationRuleType(Type type, out Type? validationTarget)
+        {
+            // Implements the generic validation rule interface IValidationRule<TTarget>
+            var moduleValidationRule = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType 
+                    && i.GetGenericTypeDefinition().Equals(
+                        typeof(IModuleValidationRule<>)));
+            validationTarget = moduleValidationRule?.GenericTypeArguments[0];            
+            return validationTarget != null;
+        }
+
+        private static bool IsProxyType(Type type, out Type? targetType)
+        {
+            bool isProxy = false;
+            targetType = null;
+            if (type.Name.StripMarkers().EndsWith("EnvelopeProxy")
+                && type.GetInterfaces().Any(
+                i => i.Name.Equals("IModule") || i.Name.Equals("IOperationHandler")))
+            {
+                var targetAndDepth = type.GetInterfaces()
+                    .Where(i => i.GetInterfaces().Any(
+                        iOfI => iOfI.Equals(typeof(IModule))
+                        || iOfI.Equals(typeof(IOperationHandler))))
+                    .Select(i => (target: i, depth: i.GetInterfaces().Length))
+                .OrderByDescending(i => i.depth);
+
+                isProxy = targetAndDepth.Any();
+                if (isProxy)
+                {
+                    targetType = targetAndDepth.First().target;
+                }
+            }
+            return isProxy;            
+        }
+
+
+        public static Func<object, IInterceptionGateway, object> CompileProxyConstructor(
+            ConstructorInfo ctor,
+            Type targetInterfaceType)
+        {
+            var targetParam = Expression.Parameter(typeof(object), "target");
+            var gatewayParam = Expression.Parameter(typeof(IInterceptionGateway), "gateway");
+
+            var castTarget = Expression.Convert(targetParam, targetInterfaceType);
+            var newExpr = Expression.New(ctor, castTarget, gatewayParam);
+            var castResult = Expression.Convert(newExpr, typeof(object));
+
+            return Expression.Lambda<Func<object, IInterceptionGateway, object>>(
+                castResult,
+                targetParam,
+                gatewayParam).Compile();
+        }
+
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IConfiguration.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IConfiguration
+    {
+        void Configure();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IConfigurationContext.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.NameService;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.ExceptionBuilder;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IConfigurationContext
+    {
+        IBridgeBuilder GetBridgeBuilder();
+        ICallbackCoordinationContext GetCallbackCoordinationContext();
+        ICallbackCoordinatorInternal GetCallbackCoordinator();
+        IClientBridge GetClientBridge(string clientId, string protocolId);
+        IInterceptionConfigurationHandler GetInterceptionConfigurationHandler();
+        INameService GetNameService();
+        IValidationRuleBuilder GetValidationBuilder();
+        IValidationConfigurationHandler GetValidationConfigurationHandler();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IConfigureValidationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IConfigureValidationHandler
+    {
+        void Configure(IConfigurationContext context);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IInterceptionConfigurationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IInterceptionConfigurationHandler
+    {
+        void CreateConfigurationData(
+            IConfigurationContext context,
+            IEnumerable<InterceptionConfigurationData> dataCollection);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IInterceptionGatewayStrategy.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IInterceptionGatewayStrategy
+    {
+        IEnumerable<ConfigurationData> Create();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IModuleValidationRule.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IModuleValidationRule
+    {
+        IEnumerable<ConfigurationData> Create(IConfigurationContext context);
+        Type TargetType { get; }
+    }
+    public interface IModuleValidationRule<TModule>
+        : IModuleValidationRule
+        where TModule : class, IModule
+    {
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ISessionConfigurationBuilder.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface ISessionConfigurationBuilder
+    {
+        /// <summary>
+        /// Controls execution order during session priming (e.g., BridgeBuilders = 0, ValidationCompilers = 10).
+        /// </summary>
+        int ExecutionOrder => 0;
+
+        /// <summary>
+        /// Executes configuration logic using injected session services and emits blueprint events
+        /// to subscribed pool managers.
+        /// </summary>
+        void BuildConfiguration();
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\IValidationConfigurationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration
+{
+    public interface IValidationConfigurationHandler
+    {
+        void CreateConfigurationData(
+            IConfigurationContext context, Type validationRuleType,
+            string clientId, string protocolId);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\ConfigurationContext.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.NameService;
+using Command.Integration.Validation.ExceptionBuilder;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    internal class ConfigurationContext(
+        IValidationConfigurationHandler validationConfigurationHandler,
+        IInterceptionConfigurationHandler interceptionConfigurationHandler,
+        IEnvironmentContext environmentContext)
+        : IConfigurationContext
+    {
+        public IBridgeBuilder GetBridgeBuilder()
+        {
+            return environmentContext.GetModule<IBridgeBuilder>();
+        }
+
+        public ICallbackCoordinationContext GetCallbackCoordinationContext()
+        {
+            return environmentContext.GetModule<ICallbackCoordinationContext>();
+        }
+
+        public ICallbackCoordinatorInternal GetCallbackCoordinator()
+        {
+            return environmentContext.GetModule<ICallbackCoordinatorInternal>();
+        }
+
+        public IClientBridge GetClientBridge(string clientId, string protocolId)
+        {
+            return environmentContext.GetModule<IClientBridge>(clientId, protocolId);
+        }
+
+        public IInterceptionConfigurationHandler GetInterceptionConfigurationHandler()
+        {
+            return interceptionConfigurationHandler;
+        }
+
+        public INameService GetNameService()
+        {
+            return environmentContext.GetModule<INameService>();
+        }
+
+        public IValidationRuleBuilder GetValidationBuilder()
+        {
+            return environmentContext.GetModule<IValidationRuleBuilder>();
+        }
+
+        public IValidationConfigurationHandler GetValidationConfigurationHandler()
+        {
+            return validationConfigurationHandler;
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\ConfigurationImplementation.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.DTO;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Core.NameService;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.ExceptionBuilder;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    internal class ConfigurationImplementation(
+        IConfigurationContext context)
+        : IConfiguration
+    {
+        public void Configure()
+        {
+            var catalog = DomainConfigurationScanner.ScanAppDomain();
+            var vConfigHandler = context.GetValidationConfigurationHandler();
+            var iConfigHandler = context.GetInterceptionConfigurationHandler();
+            var strategies = catalog.GatewayStrategyTypes
+                .Select(x => (InterceptionGatewayStrategyBase)Activator.CreateInstance(x)!);
+            foreach (var strategy in strategies)
+            {
+                var configDataCollection = strategy.Create()
+                    .Select(d => (InterceptionConfigurationData)d);
+                iConfigHandler.CreateConfigurationData(
+                    context, configDataCollection);
+            }
+
+            // we need only 1 protocol to build all the configured validation rules
+            string clientId, protocolId;
+            CreateValidationRuleProtocol(out clientId, out protocolId);
+
+            foreach ((_, var ruleType) in catalog.ValidationRuleTypes)
+            {
+                vConfigHandler.CreateConfigurationData(context, ruleType, clientId, protocolId);
+            }
+        }
+
+        private void CreateValidationRuleProtocol(out string clientId, out string protocolId)
+        {
+            // 1. The module plays the role of client agent for the validation rule engine
+            INameService nameService = context.GetNameService();
+            clientId = nameService.CreateName(typeof(IConfiguration));
+            protocolId = nameService.CreateName(
+                typeof(IValidation),
+                [
+                    typeof(IValidation),
+                        typeof(ITarget),
+                        typeof(ICondition),
+                        typeof(IExpression),
+                        typeof(IOperator)
+                ]);
+
+            // 2. Building a bridge to the validation engine
+            var moduleName = ConfigurationConstants.EXCEPTION_BUILDER;
+            IBridgeBuilder bridgeBuilder = context.GetBridgeBuilder();
+            bridgeBuilder.CreateModule(moduleName);
+            bridgeBuilder.Create<IValidation>(DiscoveryOption.Complete, 100);
+            bridgeBuilder.Build();
+
+            // 3. Get IValidationBuilder Subscribe to the required WorkflowDomain events.
+            IValidationRuleBuilder validationBuilder = context.GetValidationBuilder();
+            validationBuilder.Subscribe();
+
+            // 4. Obtain a client bridge
+            IClientBridge clientBridge = context.GetClientBridge(clientId, protocolId);
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\InterceptionConfigurationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Builder;
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    internal class InterceptionConfigurationHandler
+        : IInterceptionConfigurationHandler
+    {
+        public void CreateConfigurationData(
+            IConfigurationContext context, 
+            IEnumerable<InterceptionConfigurationData> dataCollection)
+        {
+            foreach (var data in dataCollection)
+            {
+                // Raise interception gateway event for IEnvironmentContext delivery
+                var nameService = context.GetNameService();
+                ICallbackCoordinatorInternal callbackCoordinator = context
+                    .GetCallbackCoordinator();
+                var interceptionGatewayEvent = new ConfigurationDomain
+                    .OnInterceptionGatewayDiscovered();
+
+                var protocolId = nameService.CreateName(data.ModuleType);
+
+                callbackCoordinator.Dispatch(
+                    interceptionGatewayEvent.EventMethod(),
+                    [
+                        protocolId,
+                        new InterceptionGatewaySetting(
+                            nameService.CreateName(data.ModuleType),
+                        data.ActionSequence())
+                    ]);
+            }
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\InterceptionGatewayStrategyBase.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Environment.DTO;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    public abstract class InterceptionGatewayStrategyBase(
+        IEnumerable<(Type Target, Type EnvelopProxy)> interceptionTargets
+    ) : IInterceptionGatewayStrategy
+    {
+        public IEnumerable<ConfigurationData> Create()
+        {
+            return InterceptionTargets()
+                .Select(typeAndCtor =>
+                {
+                    var actionTree= ExtendedActionTree(
+                        new InterceptionActionTree(new InterceptionActionNode()));
+                    return new InterceptionConfigurationData(
+                        typeAndCtor.Target,
+                        typeAndCtor.ProxyConstructor,
+                        () => actionTree.GetExecutionSequence());
+                });
+        }
+
+        protected abstract InterceptionActionTree ExtendedActionTree(InterceptionActionTree interceptionActionTree);
+
+        protected virtual IEnumerable<
+            (Type Target, ConstructorInfo ProxyConstructor)
+        > InterceptionTargets()
+        {
+            return interceptionTargets.Select(
+                tAndP =>
+                {
+                    var proxyType = tAndP.EnvelopProxy;
+                    var constructor = proxyType.GetConstructor([
+                        tAndP.Target, typeof(IInterceptionGateway)]);
+                    return (Target: tAndP.Target, Constructor: constructor!);
+                });
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\ModuleValidationRuleBase.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    public abstract class ModuleValidationRuleBase<TModule>
+        : IModuleValidationRule<TModule>
+        where TModule : class, IModule
+    {
+        public abstract IEnumerable<ConfigurationData> Create(
+            IConfigurationContext context);
+        public Type TargetType => typeof(TModule);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\Implementation\ValidationConfigurationHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Bridge.ClientBridge;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation;
+using Command.Integration.Validation.ExceptionBuilder;
+
+namespace Command.Integration.Environment.Configuration.Implementation
+{
+    internal class ValidationConfigurationHandler
+        : IValidationConfigurationHandler
+    {
+        public void CreateConfigurationData(
+            IConfigurationContext context, Type validationRuleType,
+            string clientId, string protocolId)
+        {
+
+            // 1. Create validation configuration data
+            var moduleType = validationRuleType.BaseType!.GenericTypeArguments[0];
+            var moduleRule = (IModuleValidationRule)Activator
+                .CreateInstance(validationRuleType)!;
+            var callRules = moduleRule.Create(context);
+
+            // 2. Obtain client bridge
+            IClientBridge clientBridge = context.GetClientBridge(clientId, protocolId);
+
+            foreach (var configurationData in callRules)
+            {
+                var validationConfiguration 
+                    = (ValidationConfigurationData)configurationData;
+
+                // 3. Set validation target too the method in the validationConfiguration
+                // data
+                var targetState = clientBridge.Start<IValidation>()
+                    .On(validationConfiguration.Method);
+
+                // 4. Run the validation engine client protocol to compile the configured
+                // validation rule
+                var validationRule = validationConfiguration.RuleDescriptor(targetState);
+
+                // 5. Cache the rule
+                ValidationRulesCache.Add(validationConfiguration.Method, validationRule);
+
+                // 6. Raise Validation Rule for IEnvironmentContext delivery
+                ICallbackCoordinatorInternal callbackCoordinator = context
+                    .GetCallbackCoordinator();
+                var validationEvent = new ConfigurationDomain.OnValidationRuleDefined();
+
+                callbackCoordinator.Dispatch(
+                    validationEvent.EventMethod(),
+                    [moduleType, validationConfiguration]);
+
+                // 7. Clear IValidationRuleBuilder state in preparation for building the
+                // next validation rule delegate
+                IValidationRuleBuilder validationBuilder = context.GetValidationBuilder();
+                validationBuilder.Clear();
+            }
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ModuleValidationRules\BridgeBuilderValidationRules.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Environment.DTO;
+using System.Reflection;
+using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using Command.Integration.Core;
+
+namespace Command.Integration.Environment.Configuration.ModuleValidationRules
+{
+    public class BridgeBuilderValidationRules
+        : ModuleValidationRuleBase<IBridgeBuilder>       
+    {
+        public override IEnumerable<ValidationConfigurationData> Create(IConfigurationContext context)
+        {
+            var method =  typeof(IBridgeBuilder).GetMethod(
+                nameof(IBridgeBuilder.SetMaximumSequenceLength))!;
+            Func<ITarget,Func<MethodInfo, object?[], Exception>> func = (ITarget t) => 
+                t.ForParameter("maximumSequenceLength")
+                .WithArgument(0)
+                .ThrowWhen(typeof(GreaterThan<>))
+                .Build();
+            var descriptor = new ValidationConfigurationData(
+                typeof(IBridgeBuilder), method, func);
+            return [descriptor];
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ModuleValidationRules\BridgeTriggerBuilderValidationRules.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using System.Linq.Expressions;
+
+namespace Command.Integration.Environment.Configuration.ModuleValidationRules
+{
+    public class BridgeTriggerBuilderValidationRules
+        : ModuleValidationRuleBase<IBridgeTriggerBuilder>
+    {
+        public override IEnumerable<ConfigurationData> Create(IConfigurationContext context)
+        {
+            var method = typeof(IBridgeTriggerBuilder)
+                .GetMethod(nameof(IBridgeTriggerBuilder.If))!;
+            var descriptor = new ValidationConfigurationData(
+                typeof(IBridgeTriggerBuilder),
+                method,
+                t => t.ForParameter("methodCall")
+                    .WithArgument(typeof(MethodCallExpression), null)
+                    .Not()
+                    .ThrowWhen(typeof(Equal<>))
+                    .And()
+                    .ForParameter("guard")
+                    .WithArgument(typeof(Func<bool>), null)
+                    .Not()
+                    .ThrowWhen(typeof(Equal<>))
+                    .Build());
+            return [descriptor];
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ModuleValidationRules\CallbackCoordinatorInternalValidationRules.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Core.Exceptions;
+using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+using System.Linq.Expressions;
+using System.Reflection;
+
+namespace Command.Integration.Environment.Configuration.ModuleValidationRules
+{
+    public class CallbackCoordinatorInternalValidationRules
+        : ModuleValidationRuleBase<ICallbackCoordinatorInternal>
+    {
+        public override IEnumerable<ConfigurationData> Create(IConfigurationContext context)
+        {
+            // target: Dispatch(MethodCallExpression methodCall, object?[] arguments) method
+            // check if the context has a subscription for methodCall
+            // if it has routing method (routingMethodCall) then
+            // payload.Length == methodCall.Method.GetParameters().Length
+            // + routingMethodCall.Method.GetParameters().Length + 1
+            var method = typeof(ICallbackCoordinatorInternal).GetMethod(
+                nameof(ICallbackCoordinatorInternal.IsCoherent))!;
+            Func<ITarget, Func<MethodInfo, object?[], Exception>> func = (ITarget t) =>
+                t.Coherent()
+                .WithArgument(
+                    typeof(ICallbackCoordinatorInternal), 
+                    method,
+                    ["methodCall", "arguments"])
+                .ThrowWhen(typeof(Coherent<>), typeof(InvalidOperationException))
+                .Build();
+            var descriptor = new ValidationConfigurationData(
+                typeof(ICallbackCoordinatorInternal), method, func);
+                return [descriptor];
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ModuleValidationRules\CallbackCoordinatorValidationRules.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.Bridge.Builder;
+using Command.Integration.Core.Bridge.Callback;
+using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.FrameworkValidationRules;
+using Command.Integration.Validation.ExceptionalConditions.Implementation;
+
+namespace Command.Integration.Environment.Configuration.ModuleValidationRules
+{
+    public class CallbackCoordinatorValidationRules
+        : ModuleValidationRuleBase<ICallbackCoordinator>
+    {
+        public override IEnumerable<ConfigurationData> Create(IConfigurationContext context)
+        {
+            var method = typeof(ICallbackCoordinator).GetMethods()
+                .Where(m => m.Name == nameof(ICallbackCoordinator.Subscribe)
+                    && m.IsGenericMethod
+                    && m.GetGenericArguments().Length == 4)
+                .First();
+            var predicate = typeof(ICallbackCoordinator).GetMethod(
+                nameof(ICallbackCoordinator.IsCompatibleRoute))!;
+            var descriptor = new ValidationConfigurationData(
+                typeof(IBridgeTriggerBuilder),
+                method,
+                t => t.Coherent()
+                    .WithArgument(
+                        typeof(IBridgeTriggerBuilder),
+                        predicate,
+                        ["routingMethod", "route"])
+                    .ThrowWhen(typeof(Coherent<>))
+                    .Build()
+            );
+            return [descriptor];
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Configuration\ServiceInterceptionStrategies\MinimumModuleInterceptionStrategy.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Environment.Configuration.Implementation;
+using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.FrameworkValidationRules;
+
+namespace Command.Integration.Environment.Configuration.ServiceInterceptionStrategies
+{
+    internal class MinimumModuleInterceptionStrategy
+        : InterceptionGatewayStrategyBase
+    {
+        public MinimumModuleInterceptionStrategy()
+            : base(Filter())
+        {
+        }
+
+        private static IEnumerable<(Type Target, Type EnvelopProxy)> Filter()
+        {
+            var catalog = DomainConfigurationScanner.ScanAppDomain();
+            return catalog.ProxyTypes
+                .Where(kvp=>catalog.ValidationRuleTypes.ContainsKey(kvp.Key))
+                .Select(kvp=>(Target: kvp.Key, EnvelopProxy: kvp.Value));
+        }
+
+        protected override InterceptionActionTree ExtendedActionTree(InterceptionActionTree interceptionActionTree)
+        {
+            interceptionActionTree.Append(typeof(IValidationAction));
+            return interceptionActionTree;
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Gateway\IInterceptionGatewayContext.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.DTO;
+using Command.Integration.Core.NameService;
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Gateway
+{
+    public interface IInterceptionGatewayContext
+        : IModuleContext
+    {
+        List<Action> GetAllGateActions();
+        List<Action<object?>> GetAllCompletionActions();
+        IInterceptionAction GetInterceptionAction(Type interceptionActionType);
+        IInterceptionHandler GetInterceptionHandler();
+        IEnumerable<InterceptionActionState> GetInterceptionSequence();
+        INameService GetNameService();
+        string? GetProtocol();
+        void SetExecutionSequence(IEnumerable<InterceptionActionState> executionSequence);
+        void UpdateExecutionSequence(
+            IEnumerable<InterceptionActionState> executionSequence);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Gateway\IInterceptionHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core.DTO;
+using System.Linq.Expressions;
+
+namespace Command.Integration.Environment.Gateway
+{
+    public interface IInterceptionHandler
+    {
+        AggregateOutcome Execute(IInterceptionGatewayContext context, MethodCallExpression methodCall, object?[] arguments);
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Gateway\Implementation\InterceptionGateway.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Builder;
+using Command.Integration.Core.DTO;
+using Command.Integration.Environment.DTO;
+using System.Linq.Expressions;
+
+namespace Command.Integration.Environment.Gateway.Implementation
+{
+    public class InterceptionGateway(
+        IInterceptionGatewayContext context
+    ) : IInterceptionGateway, IConfigurable
+    {
+        public string? Protocol => context.GetProtocol();
+
+        public void Configure(ConfigurationSetting settings)
+        {
+            if (settings is InterceptionGatewaySetting gatewaySetting)
+            {
+                var nameService = context.GetNameService();
+                context.SetExecutionSequence(
+                    gatewaySetting.ExecutionSequence.Select(ia=>
+                        new InterceptionActionState(nameService.CreateName(ia), ia)));
+            }
+            else
+            {
+                throw new ArgumentException(
+                    $"Expecting {nameof(InterceptionGatewaySetting)}", 
+                    nameof(settings));
+            }
+        }
+
+        public InterceptionOutcome Intercept(MethodCallExpression methodCall, object?[] arguments)
+        {
+            IInterceptionHandler handler = context.GetInterceptionHandler();
+            var aggregateOutcome = handler.Execute(context, methodCall, arguments);
+            return new InterceptionOutcome(
+                aggregateOutcome.ShouldProceed,
+                aggregateOutcome.AnyGateAction ? OnGate : null,
+                null,
+                (methodCall.Method.ReturnType != typeof(void)
+                    && aggregateOutcome.AnyOnTargetCompleted) ? OnResult : null);
+        }
+
+        public void Reset()
+        {
+            throw new NotImplementedException();
+        }
+
+        private void OnGate()
+        {
+            List<Action> gateActions = context.GetAllGateActions();
+            gateActions.ForEach(gateAction => gateAction());
+        }
+
+        private void OnResult(object? result)
+        {
+            List<Action<object?>> resultActions = context.GetAllCompletionActions();
+            resultActions.ForEach(resultAction => resultAction(result));
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Gateway\Implementation\InterceptionGatewayContext.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.Context;
+using Command.Integration.Core.NameService;
+using Command.Integration.Environment.DTO;
+
+namespace Command.Integration.Environment.Gateway.Implementation
+{
+    internal class InterceptionGatewayContext(
+        IContext context,
+        IInterceptionHandler interceptionHandler,
+        IEnvironmentContext environmentContext
+    ) : IInterceptionGatewayContext
+    {
+        public List<Action<object?>> GetAllCompletionActions()
+        {
+            var sequence = GetInterceptionSequence();
+            return [.. sequence.Where(ia => ia.OnTargetCompleted != null)
+                .Select(ia => ia.OnTargetCompleted!)];
+        }
+
+        public List<Action> GetAllGateActions()
+        {
+            var sequence = GetInterceptionSequence();
+            return [.. sequence.Where(ia => ia.GateAction != null)
+                .Select(ia => ia.GateAction!)];
+        }
+
+        public IInterceptionAction GetInterceptionAction(Type interceptionActionType)
+        {
+            return (IInterceptionAction)environmentContext.GetModule(
+                interceptionActionType);
+        }
+
+        public IInterceptionHandler GetInterceptionHandler()
+        {
+            return interceptionHandler;
+        }
+
+        public IEnumerable<InterceptionActionState> GetInterceptionSequence()
+        {
+            if (!context.HasStorage<IEnumerable<InterceptionActionState>>())
+            {
+                throw new InvalidOperationException(
+                    "No Execution Sequence has been registered.");
+            }
+            return context.Read<Type,IEnumerable<InterceptionActionState>>(
+                typeof(IInterceptionGateway))!;
+        }
+
+        public string? GetProtocol()
+        {
+            return GetNameService().CreateName(typeof(IInterceptionGateway));
+        }
+
+        public void SetExecutionSequence(
+            IEnumerable<InterceptionActionState> executionSequence)
+        {
+            if (context.HasStorage<IEnumerable<InterceptionActionState>>())
+            {
+                throw new InvalidOperationException(
+                    "Execution Sequence can be set only once.");
+            }
+            context.Store(_ => typeof(IInterceptionGateway), executionSequence);
+        }
+
+        public void UpdateExecutionSequence(
+            IEnumerable<InterceptionActionState> executionSequence)
+        {
+            if (!context.HasStorage<IEnumerable<InterceptionActionState>>())
+            {
+                throw new InvalidOperationException(
+                    "No Execution Sequence has been registered.");
+            }
+            context.Write<Type,IEnumerable<InterceptionActionState>>(executionSequence);
+        }
+
+        private INameService GetNameService()
+        {
+            return environmentContext.GetModule<INameService>();
+        }
+
+        INameService IInterceptionGatewayContext.GetNameService()
+        {
+            return GetNameService();
+        }
+    }
+}
+
+// === FILE: D:\Command.Integration.Framework\Command.Integration.Environment\Gateway\Implementation\InterceptionHandler.cs ===
+
+// Copyright (c) Yishak T. Lemmi. 
+//
+// Licensed under the Apache License, Version 2.0 (the "License")
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+using Command.Integration.Core;
+using Command.Integration.Core.DTO;
+using System.Linq.Expressions;
+
+namespace Command.Integration.Environment.Gateway.Implementation
+{
+    internal class InterceptionHandler
+        : IInterceptionHandler
+    {
+        public AggregateOutcome Execute(
+            IInterceptionGatewayContext context, 
+            MethodCallExpression methodCall, 
+            object?[] arguments)
+        {
+            var nameService = context.GetNameService();
+            var sequenceState =  context.GetInterceptionSequence();
+            bool shouldProceed = true;
+            bool anyGateAction = false;
+            bool anyOnTargetCompleted = false;
+            bool stateChanged = false;
+            foreach(var interceptionActionState in sequenceState)
+            {
+                IInterceptionAction action = context.GetInterceptionAction(
+                    interceptionActionState.InterceptionActionType);
+                var outcome = action.Execute(methodCall.Method, arguments);
+                shouldProceed &= outcome.ShouldProceed;
+                if (outcome.GateAction != null)
+                {
+                    anyGateAction = true;
+                    if(interceptionActionState.GateAction == null)
+                    {
+                        interceptionActionState.GateAction = outcome.GateAction;
+                        stateChanged = true;
+                    }
+                }
+                if(outcome.OnTargetCompleted != null)
+                {
+                    anyOnTargetCompleted = true;
+                    if (interceptionActionState.OnTargetCompleted == null)
+                    {
+                        interceptionActionState.OnTargetCompleted 
+                            = outcome.OnTargetCompleted;
+                        stateChanged = true;
+                    }
+                }
+            }
+            if (stateChanged)
+            {
+                context.UpdateExecutionSequence(sequenceState);
+            }
+            return new AggregateOutcome(shouldProceed,anyGateAction,anyOnTargetCompleted);
+        }
+    }
+}

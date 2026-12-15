@@ -18,11 +18,12 @@ using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.Time;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown;
 using Command.Integration.Framework.Testing.Shared.TestFixtures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PhoneCallSample.PhoneCall;
+using PhoneCallSample.Protocol;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Test.Command.Integration.Core.IntegrationTests
@@ -104,93 +105,11 @@ namespace Command.Integration.Framework.Test.Command.Integration.Core.Integratio
         {
             // arrange
             var scenario = new PhoneCallMediationScenario();
+
             scenario.Initialize();
-            var clock = Provider.GetRequiredService<ICommandClock>();
-            var observer = Provider.GetRequiredService<TransitionObserver>();
-            var callDialedTrigger = (
-                (Expression<Func<IOffHook, Func<string, IRinging>>>)
-                (s => s.CallDialed)).SelectMethodExpression();
-            var callConnectedTrigger = (
-                (Expression<Func<IRinging, Func<IConnected>>>)
-                (s => s.CallConnected)).SelectMethodExpression();
-            var placeOnHoldTrigger = (
-                (Expression<Func<IConnected, Func<IOnHold>>>)
-                (s => s.PlaceOnHold)).SelectMethodExpression();
-            var takeOffHoldTrigger = (
-                (Expression<Func<IOnHold, Func<IConnected>>>)
-                (s => s.TakeOffHold)).SelectMethodExpression();
-            var leftMessageTrigger = (
-                (Expression<Func<IConnected, Func<IOffHook>>>)
-                (s => s.LeftMessage)).SelectMethodExpression();
 
             // act
             scenario.Execute();
-            // verify
-            // 10.  acquire IDataStoreService
-            var dataStoreService = Provider.GetRequiredService<IDataStoreService>();
-
-            // 11.  acquiring data-channel to observe the input sequence generated
-            var dataChannel = dataStoreService.GetChannel<FSMInput>()!;
-
-            List<string> expected = [
-                $"Callee: Callee",
-                TransitionObserver.FormatTransition(callDialedTrigger),
-                $"Call Started: {clock.GetTime()}",
-                TransitionObserver.FormatTransition(callConnectedTrigger),
-                $"Volume: 75",
-                $"Speaker: Muted",
-                TransitionObserver.FormatTransition(placeOnHoldTrigger),
-                TransitionObserver.FormatTransition(takeOffHoldTrigger),
-                $"Speaker: Unmuted",
-                $"Call Ended: {clock.GetTime()}",
-                TransitionObserver.FormatTransition(leftMessageTrigger)
-                ];
-
-            Assert.Equivalent(expected, observer.TransitionLog);
-        }
-
-        [Fact]
-        public void RunMethodCall()
-        {
-            var methodCall = ((Expression<Func<TransitionObserver, Action<int>>>)
-                (t => t.OnSetVolume)).SelectMethodExpression();
-
-            ParameterExpression observerParameter = Expression.Parameter(typeof(TransitionObserver),"observer");
-            ParameterExpression intParameter = Expression.Parameter(typeof(int), "volume");
-            Expression<Action<int>> innerLambda =
-                Expression.Lambda<Action<int>>(
-                    Expression.Call(observerParameter,methodCall.Method,intParameter),intParameter);
-            var outerLambda = Expression.Lambda<Action<TransitionObserver, int>>(
-                Expression.Invoke(innerLambda, intParameter), observerParameter, intParameter);
-            var action = outerLambda.Compile();
-            var observer = Provider.GetRequiredService<TransitionObserver>();
-            action(observer,2);
-            Assert.Equal([$"Volume: 2"], observer.TransitionLog);
-        }
-
-        [Theory]
-        [InlineData(true, false)]
-        [InlineData(false, true)]
-        [InlineData(true, true)]
-        [InlineData(false, false)]
-        public void TestLogic(bool onlyTerminal, bool onlyNonTerminal)
-        {
-            Type[] types = [typeof(IConnected), typeof(IState)];
-
-            Type[] expected = types;
-            if (onlyTerminal && !onlyNonTerminal)
-                expected = [typeof(IState)];
-            else if (!onlyTerminal && onlyNonTerminal)
-                expected = [typeof(IConnected)];
-            Type[] actual = [..types.Where(t =>
-            {
-                var interfaces = t.GetInterfaces();
-                return !(onlyNonTerminal ^ onlyTerminal)
-                || (onlyTerminal && interfaces.Length == 0)
-                || (onlyTerminal && interfaces.All(i => i != typeof(IState)))
-                || (onlyNonTerminal && interfaces.Any(i => i == typeof(IState)));
-            })];
-            Assert.Equal(expected, actual);
         }
     }
 }

@@ -32,12 +32,12 @@ namespace Command.Integration.Environment.Configuration.ModuleValidationRules
                 typeof(IBridgeTriggerBuilder),
                 method,
                 t => t.ForParameter("methodCall")
-                    .WithArgument(typeof(MethodCallExpression), null)
+                    .WithArgument(null)
                     .Not()
                     .ThrowWhen(typeof(Equal<>))
                     .And()
-                    .ForParameter("guard")
-                    .WithArgument(typeof(Func<bool>), null)
+                    .ForParameter("condition")
+                    .WithArgument(null)
                     .Not()
                     .ThrowWhen(typeof(Equal<>))
                     .Build());

@@ -25,6 +25,7 @@ using Command.Integration.Core.NameService;
 using Command.Integration.Core.Time;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.DTO;
+using Command.Integration.Environment.FrameworkValidationRules;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Pool.Implementation;
 using Command.Integration.StateMachine.FiniteStateMachine;
@@ -64,9 +65,9 @@ namespace Command.Integration.Environment.Sessions
             // 3. Add all discovered ExceptionalConditions
             foreach (var exceptionalCondition in exceptionalConditions)
             {
-                sessionServices.AddSingleton(exceptionalCondition);
+                sessionServices.AddTransient(exceptionalCondition);
             }
-            sessionServices.AddSingleton(typeof(ExceptionalCondition<>));
+            sessionServices.AddTransient(typeof(ExceptionalCondition<>));
 
             // 4. Allow the client to register ONLY the modules, contexts, and
             // handlers for this chain
@@ -83,7 +84,7 @@ namespace Command.Integration.Environment.Sessions
                 typeof(IDataChannel<FSMInput>), typeof(IStateMachine), 
                 typeof(IValidationRuleBuilder), typeof(ICallbackCoordinator),
                 typeof(IDelegateSelector), typeof(IParameterSelector),
-                typeof(IArgumentBuilder)
+                typeof(IArgumentBuilder), typeof(IValidationAction)
             ];
 
             // 6. Pre-warm the minimum set of services required to define service pools
@@ -102,7 +103,7 @@ namespace Command.Integration.Environment.Sessions
             // 7. Build the  IExceptionalService pool automatically
             _servicePools.Add(
                 typeof(IExceptionalCondition<>),
-                new ExceptionalConditionPool(_sessionProvider));
+                new ExceptionalConditionPool(_sessionProvider, _preWarmedFacades));
 
         }
 
@@ -110,7 +111,7 @@ namespace Command.Integration.Environment.Sessions
         // associated events are received populating pools with the needed
         // configuration settings
         public void Initialize(params Type[] entryFaçadeTypes)
-        { 
+        {
             // 1. Pre-warm only the explicit entry facades participating in this session's boundary
             foreach (var façadeType in entryFaçadeTypes)
             {
@@ -139,11 +140,8 @@ namespace Command.Integration.Environment.Sessions
 
         public void Dispose()
         {
-            _preWarmedFacades.Clear();
-            foreach(var pool in _servicePools.Values) {
-                pool.Clear();
-            }
             _sessionProvider.Dispose();
+            _preWarmedFacades.Clear();
         }
 
         public TModule GetModule<TModule>() where TModule : class
@@ -201,12 +199,34 @@ namespace Command.Integration.Environment.Sessions
 
         public object GetModule(Type moduleType, string protocolId)
         {
-            SessionLeaseKey leaseKey = new SessionLeaseKey(moduleType, protocolId);
-            if (_servicePools.TryGetValue(moduleType, out var servicePool))
+            string moduleTypeDisplay = CreateTypeDisplay(moduleType);
+            var poolKey = moduleType;
+            SessionLeaseKey leaseKey = new SessionLeaseKey(
+                moduleType, protocolId);
+            if (moduleType.IsGenericType
+                && moduleType.GetGenericTypeDefinition() == typeof(IExceptionalCondition<>))
+            {
+                poolKey = moduleType.GetGenericTypeDefinition();
+            }
+            if (_servicePools.TryGetValue(poolKey, out var servicePool))
             {
                 return servicePool.GetService(leaseKey);
             }
             throw new ArgumentException($"No service is available for the '{leaseKey}' key.");
+
+            static string CreateTypeDisplay(Type moduleType)
+            {
+                var display = moduleType.Name;
+                if (moduleType.IsGenericType)
+                {
+                    var tiltedQuotePosition = moduleType.Name.IndexOf('`');
+                    var name = moduleType.Name[..tiltedQuotePosition];
+                    display = moduleType.IsGenericTypeDefinition
+                        ? $"{name}<{string.Join(",", moduleType.GetGenericArguments().Select(t => t.Name))}>"
+                        : $"{name}<{string.Join(",", moduleType.GenericTypeArguments.Select(t => t.Name))}>";
+                }
+                return display;
+            }
         }
 
         internal IEnumerable<ISessionConfigurationBuilder> ResolveAllConfigurationBuilders()

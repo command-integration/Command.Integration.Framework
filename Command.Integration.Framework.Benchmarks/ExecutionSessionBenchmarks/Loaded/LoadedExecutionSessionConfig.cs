@@ -13,8 +13,10 @@
 // limitations under the License.
 //
 
+using BenchmarkDotNet.Columns;
 using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
+using BenchmarkDotNet.Loggers;
 using BenchmarkDotNet.Order;
 
 namespace Command.Integration.Framework.Benchmarks.ExecutionSessionBenchmarks.Loaded
@@ -24,18 +26,18 @@ namespace Command.Integration.Framework.Benchmarks.ExecutionSessionBenchmarks.Lo
     {
         public LoadedExecutionSessionConfig()
         {
-            Add(DefaultConfig.Instance);
+            AddLogger(ConsoleLogger.Default);
+            AddColumnProvider(DefaultColumnProviders.Instance);
 
             // Force BenchmarkDotNet to merge all classes into a single unified summary report
             Options |= ConfigOptions.JoinSummary;
+            HideColumns("Namespace", "Type");
 
             // Ensure memory diagnostics apply globally
             AddDiagnoser(MemoryDiagnoser.Default);
 
             // Sort everything cleanly by execution time across all modules
             Orderer = new DefaultOrderer(SummaryOrderPolicy.FastestToSlowest);
-
-            HideColumns("Namespace", "Type");
         }
     }
 }

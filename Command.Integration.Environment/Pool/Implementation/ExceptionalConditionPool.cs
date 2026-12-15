@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
@@ -25,15 +26,17 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Command.Integration.Environment.Pool.Implementation
 {
     internal class ExceptionalConditionPool
-        : IServicePool
+        : IServicePool, IDisposable
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly GenericConditionPoolProvisioner _provisioner = new(typeof(ExceptionalCondition<>));
+        private readonly Dictionary<Type, object> _prewarmedFacades;
         private readonly ICallbackCoordinator _callbackCoordinator;
         private readonly Dictionary<SessionLeaseKey, object> _exceptionalConditions = [];
-        public ExceptionalConditionPool(IServiceProvider serviceProvider)
+        public ExceptionalConditionPool(IServiceProvider serviceProvider, Dictionary<Type,object> prewarmedFacades)
         {
             _serviceProvider = serviceProvider;
+            _prewarmedFacades = prewarmedFacades;
             _callbackCoordinator = serviceProvider.GetRequiredService<ICallbackCoordinator>();
             _callbackCoordinator.Subscribe<
                 ConfigurationDomain.OnExceptionalConditionCreated,
@@ -44,41 +47,49 @@ namespace Command.Integration.Environment.Pool.Implementation
 
         public void Clear()
         {
-            _callbackCoordinator.Unsubscribe(this);
-            _exceptionalConditions.Clear();
         }
 
         public void ConfigSettingReadyHandler(object protocolId, ConfigurationSetting setting)
         {
             if (setting is ExceptionalConditionArgumentCollection conditionSetting)
             {
+                Type closedSpecificType = conditionSetting.OpenImplementationType
+                    .MakeGenericType(conditionSetting.ExceptionType);
+                _prewarmedFacades[closedSpecificType] = 
+                    _serviceProvider.GetRequiredService(closedSpecificType);
+
                 Type serviceType = typeof(IExceptionalCondition<>)
                     .MakeGenericType(conditionSetting.ExceptionType);
                 SessionLeaseKey leaseKey = new(serviceType, conditionSetting.ConditionId);
                 if (!_exceptionalConditions.ContainsKey(leaseKey))
                 {
-                    _exceptionalConditions.Add(leaseKey,
-                        _provisioner.CreateBlankAdapterForException(
-                            conditionSetting.ExceptionType, _serviceProvider)!);
+                    var blankInstance = _provisioner.CreateBlankAdapterForException(
+                            conditionSetting.ExceptionType, _serviceProvider)!;
+                    ((IConfigurable)blankInstance).Configure(setting);
+                    _exceptionalConditions.Add(leaseKey, blankInstance);
                 }
             }
+        }
+
+        public void Dispose()
+        {
+            if (_callbackCoordinator != null)
+            {
+                _callbackCoordinator.Unsubscribe(this);
+            }
+            _exceptionalConditions.Clear();
         }
 
         public object GetService(SessionLeaseKey leaseKey)
         {
             _exceptionalConditions.TryGetValue(leaseKey, out var instance);
             return instance ?? throw new InvalidOperationException(
-                "The requested service is not available. Make sure it has been configured");
+                $"The requested service {leaseKey.StateOrKey} is not available. Make sure it has been configured");
         }
 
         public TService GetService<TService>(SessionLeaseKey leaseKey)
         {
             return (TService)GetService(leaseKey);
-        }
-
-        private void OnExceptionalConditionCreatedHandler(
-            string conditionId, ConfigurationSetting setting)
-        {
         }
     }
 }

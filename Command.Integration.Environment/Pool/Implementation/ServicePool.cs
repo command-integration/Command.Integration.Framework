@@ -13,12 +13,10 @@
 // limitations under the License.
 //
 
-using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Environment.DTO;
-using Command.Integration.Environment.Gateway.Implementation;
 namespace Command.Integration.Environment.Pool.Implementation
 {
     public class ServicePool<TKey, TService>
@@ -130,7 +128,6 @@ namespace Command.Integration.Environment.Pool.Implementation
 
         public void Clear()
         {
-            Dispose();
         }
 
         object IServicePool.GetService(SessionLeaseKey leaseKey)
@@ -141,7 +138,7 @@ namespace Command.Integration.Environment.Pool.Implementation
 
         public void Configure(TKey protocolId, PooledElement<TService> instance)
         {
-            if (instance.Raw != null && instance.Raw!.Protocol != null 
+            if (_singleton != null && instance.Raw!.Protocol != null 
                 && instance.Raw!.Protocol!.Equals(protocolId))
             {
                 instance.Raw!.Reset();

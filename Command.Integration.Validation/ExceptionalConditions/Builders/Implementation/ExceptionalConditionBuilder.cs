@@ -63,7 +63,7 @@ namespace Command.Integration.Validation.ExceptionalConditions.Builders.Implemen
         public IArgumentBuilder Argument(
             Type sourceModuleType, MethodInfo predicate, string[] parameterNames)
         {
-            return Argument(sourceModuleType, predicate, parameterNames);
+            return _argumentBuilder.Argument(sourceModuleType, predicate, parameterNames);
         }
 
         public string Build(Type openImplementationType, Type exceptionType)

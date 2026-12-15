@@ -23,6 +23,18 @@ namespace Command.Integration.StateMachine.EventBase
         string name)
         : IStateEvent
     {
+        private static readonly MethodCallExpression _onActivateExpr =
+            ((Expression<Func<WorkflowDomain.OnActivate, Action>>)(e => e.Activate)).SelectMethodExpression();
+
+        private static readonly MethodCallExpression _onDeactivateExpr =
+            ((Expression<Func<WorkflowDomain.OnDeactivate, Action>>)(e => e.Deactivate)).SelectMethodExpression();
+
+        private static readonly MethodCallExpression _onExitExpr =
+            ((Expression<Func<WorkflowDomain.OnExit, Action>>)(e => e.Exit)).SelectMethodExpression();
+
+        private static readonly MethodCallExpression _onEntryExpr =
+            ((Expression<Func<WorkflowDomain.OnEntry, Action>>)(e => e.Entry)).SelectMethodExpression();
+
         public string Name => name;
 
         public void Activate() { }
@@ -43,25 +55,14 @@ namespace Command.Integration.StateMachine.EventBase
         {
             return () => eventType switch
             {
-                StateEventType.OnActivate =>
-                    ((Expression<Func<WorkflowDomain.OnActivate, Action>>)
-                    (e => e.Activate)).SelectMethodExpression(),
-                StateEventType.OnDeactivate =>
-                    ((Expression<Func< WorkflowDomain.OnDeactivate, Action>>)
-                    (e => e.Deactivate)).SelectMethodExpression(),
-                StateEventType.OnExit =>
-                    ((Expression<Func< WorkflowDomain.OnExit, Action>>)
-                    (e => e.Exit)).SelectMethodExpression(),
-                StateEventType.OnEntry =>
-                    ((Expression<Func< WorkflowDomain.OnEntry, Action>>)
-                    (e => e.Entry)).SelectMethodExpression(),
+                StateEventType.OnActivate => _onActivateExpr,
+                StateEventType.OnDeactivate => _onDeactivateExpr,
+                StateEventType.OnExit => _onExitExpr,
+                StateEventType.OnEntry => _onEntryExpr,
                 _ => throw new NotSupportedException()
             };
         }
 
-        public Type Route()
-        {
-            throw new NotImplementedException();
-        }
+        public Type Route() => throw new NotImplementedException();
     }
 }

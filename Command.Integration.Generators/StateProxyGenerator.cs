@@ -50,19 +50,19 @@ public class StateProxyGenerator : IIncrementalGenerator
         var localAssemblySymbol = compilation.Assembly;
         ProcessAssemblyInterfaces(localAssemblySymbol.GlobalNamespace, targetInterfaceSymbol, context, processedFullNames);
 
-        // PATH 2: Scan all accessible Referenced Assemblies (Maintains external module discovery)
-        var referencedAssemblies = compilation.SourceModule.ReferencedAssemblySymbols;
-        foreach (IAssemblySymbol assemblySymbol in referencedAssemblies)
-        {
-            // Skip system boundaries to keep the compilation loop tight
-            if (assemblySymbol.Name.StartsWith("System") ||
-                assemblySymbol.Name.StartsWith("Microsoft") ||
-                assemblySymbol.Name.StartsWith("mscorlib") ||
-                assemblySymbol.Name.StartsWith("NetStandard"))
-                continue;
+        //// PATH 2: Scan all accessible Referenced Assemblies (Maintains external module discovery)
+        //var referencedAssemblies = compilation.SourceModule.ReferencedAssemblySymbols;
+        //foreach (IAssemblySymbol assemblySymbol in referencedAssemblies)
+        //{
+        //    // Skip system boundaries to keep the compilation loop tight
+        //    if (assemblySymbol.Name.StartsWith("System") ||
+        //        assemblySymbol.Name.StartsWith("Microsoft") ||
+        //        assemblySymbol.Name.StartsWith("mscorlib") ||
+        //        assemblySymbol.Name.StartsWith("NetStandard"))
+        //        continue;
 
-            ProcessAssemblyInterfaces(assemblySymbol.GlobalNamespace, targetInterfaceSymbol, context, processedFullNames);
-        }
+        //    ProcessAssemblyInterfaces(assemblySymbol.GlobalNamespace, targetInterfaceSymbol, context, processedFullNames);
+        //}
     }
 
     private static void ProcessAssemblyInterfaces(

@@ -15,7 +15,8 @@
 
 using Command.Integration.Core.Bridge.ClientBridge;
 using static Command.Integration.Core.Extensions.TypeExtensions;
-using System.Reflection;
+using System.Collections.Concurrent;
+using System.Linq.Expressions;
 
 namespace Command.Integration.Environment
 {
@@ -61,15 +62,26 @@ namespace Command.Integration.Environment
 
         private static object CreateProxy(IClientBridge clientBridge, Type stateType)
         {
-            var proxyFullName = $"{stateType.Namespace}.{stateType.Name}StaticProxy";
-            Type? proxyType = Assembly.GetExecutingAssembly().GetType(proxyFullName);
-            if (proxyType is null)
+            var proxyFactory = _staticProxies.GetOrAdd(stateType, static type =>
             {
-                throw new InvalidOperationException(
-                    $"Generated static proxy not found for type: {stateType.GetFullName()}.");
-            }
-            var proxy = Activator.CreateInstance(proxyType, clientBridge)!;
-            return proxy;
+
+                var proxyFullName = $"{type.Namespace}.{type.Name}StaticProxy";
+
+                Type proxyType = type.Assembly.GetType(proxyFullName, throwOnError: true)!;
+                var ctor = proxyType.GetConstructor([typeof(IClientBridge)])
+                    ?? throw new MissingMemberException(proxyFullName, ".ctor(IClientBridge)");
+                
+                var clientBridgeParameter = Expression.Parameter(typeof(IClientBridge), "cBridge");
+                var newProxyExpression = Expression.New(ctor,clientBridgeParameter);
+                var boxedNewProxyExpression = Expression.Convert(newProxyExpression, typeof(object));
+                
+                Expression<Func<IClientBridge, object>> proxyFactoryLambda = Expression
+                    .Lambda<Func<IClientBridge, object>>(boxedNewProxyExpression, clientBridgeParameter);
+                return proxyFactoryLambda.Compile();
+            });
+            return proxyFactory(clientBridge);
         }
+
+        private readonly static ConcurrentDictionary<Type, Func<IClientBridge,object>> _staticProxies = [];
     }
 }

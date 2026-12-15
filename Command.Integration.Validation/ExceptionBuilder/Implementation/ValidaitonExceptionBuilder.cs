@@ -257,7 +257,7 @@ namespace Command.Integration.Validation.ExceptionBuilder.Implementation
 
         public TValue Create<TValue>() where TValue : struct
         {
-            return Create<TValue>();
+            return _terminal.Create<TValue>();
         }
     }
 }

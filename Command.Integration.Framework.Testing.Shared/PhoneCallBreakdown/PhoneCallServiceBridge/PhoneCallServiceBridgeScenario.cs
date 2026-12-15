@@ -19,27 +19,24 @@ using Command.Integration.Core.Bridge.Builder;
 using Command.Integration.Core.Bridge.ClientBridge;
 using Command.Integration.Core.Bridge.ClientBridge.Implementation;
 using Command.Integration.Core.Builder;
-using Command.Integration.Core.Context;
 using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Core.Time;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.DTO;
 using Command.Integration.Environment.Extensions;
 using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
-using Command.Integration.Framework.Testing.Shared.TestFixtures;
 using Command.Integration.StateMachine.Extensions;
-using Command.Integration.StateMachine.FiniteStateMachine;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using PhoneCallSample.PhoneCall.Implementation;
+using PhoneCallSample.Protocol;
 using System.Linq.Expressions;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallServiceBridge
@@ -92,7 +89,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
                         implementation: sp.GetRequiredService<ValidationExceptionBuilder>()),
                         (key: (object)ConfigurationConstants.PHONE_CALL,
-                        implementation: sp.GetRequiredService<PhoneCallTerminal>())
+                        implementation: sp.GetRequiredService<CallService>())
                     ])
                 .RegisterSessionServices(services =>
                 {
@@ -100,14 +97,11 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         .AddCoreDataContextServices()
                         .AddCoreBridgeBuilderServices()
                         .AddCoreBridgeServices()
-                        .AddTransient<ClientBridge>()
                         .AddCoreCallbackCoordinationServices()
                         .AddStateMachineServices()
                         .AddWorkflowServices()
-                        .AddSingleton<ServiceBridge>()
                         .AddExceptionalConditionServices()
-                        .AddEnvironment()
-                        .AddTransient<InterceptionGateway>();
+                        .AddEnvironment();
                 }).AddSessionFacades([])
 
                     .ApplyConfigurationAction(s =>
@@ -121,8 +115,12 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         private FSMInput[] CreateTestData()
         {
             return [
+                new FSMInput(DateTime.Now, typeof(IOnHook),
+                    ((Expression<Func<IOnHook, Func<IOffHook>>>)
+                        (s => s.DialTone)).SelectMethodExpression(),
+                    []),
                 new FSMInput(DateTime.Now, typeof(IOffHook),
-                    ((Expression<Func<IOffHook, Func<string, IRinging>>>)
+                    ((Expression<Func<IOffHook, Func<string,IRinging>>>)
                         (s => s.CallDialed)).SelectMethodExpression(),
                     ["Callee"]),
                 new FSMInput(DateTime.Now, typeof(IRinging),
@@ -150,12 +148,8 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         (s => s.UnmuteMicrophone)).SelectMethodExpression(),
                     []),
                 new FSMInput(DateTime.Now, typeof(IConnected),
-                    ((Expression<Func<IConnected, Func<IOffHook>>>)
-                        (s => s.LeftMessage)).SelectMethodExpression(),
-                    []),
-                new FSMInput(DateTime.Now, typeof(IOffHook),
-                    ((Expression<Func<IOffHook, Action>>)
-                        (s => s.End)).SelectMethodExpression(),
+                    ((Expression<Func<IConnected, Func<CallData>>>)
+                        (s => s.HungUp)).SelectMethodExpression(),
                     [])];
         }
 
@@ -181,7 +175,8 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
             {
                 channel.Produce(_phoneCallTestData[i], nameof(PhoneCallServiceBridgeScenario));
             }
-            var protocolId = nameService.CreateName(typeof(IOffHook), (Type[])[
+            var protocolId = nameService.CreateName(typeof(IOnHook), (Type[])[
+                typeof(IOnHook),
                 typeof(IOffHook),
                 typeof(IRinging),
                 typeof(IConnected),

@@ -26,10 +26,6 @@ namespace Command.Integration.Workflow.Bridge
     public interface IServiceBridgeContext
         : IModuleContext
     {
-        TResource? GetResource<TResource>();
-
-        void SetResource<TResource>(TResource resource);
-
         INameService GetNameService();
 
         ITerminationHandler GetTerminationHandler();

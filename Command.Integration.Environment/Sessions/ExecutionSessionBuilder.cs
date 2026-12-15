@@ -1,11 +1,9 @@
-using Castle.Components.DictionaryAdapter.Xml;
 using Command.Integration.Core;
 using Command.Integration.Core.Bridge.Callback;
 using Command.Integration.Core.Builder;
 using Command.Integration.Core.DTO;
 using Command.Integration.Environment.Configuration;
 using Command.Integration.Environment.DTO;
-using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Pool.Implementation;
 using Command.Integration.Environment.Utility;

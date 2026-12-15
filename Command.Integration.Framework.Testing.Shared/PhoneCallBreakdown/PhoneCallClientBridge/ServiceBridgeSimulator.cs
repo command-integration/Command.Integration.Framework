@@ -19,7 +19,7 @@ using Command.Integration.Core.Data;
 using Command.Integration.Core.DTO;
 using Command.Integration.Core.Extensions;
 using Command.Integration.Core.NameService;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
+using PhoneCallSample.Protocol;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallClientBridge
 {
@@ -37,8 +37,8 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
         {
             channel.Clear();
             var transition = typeof(IState).GetMethod(
-                nameof(IOffHook.End))!.ToCallExpression(typeof(IOffHook));
-            return new FSMOutput(DateTime.Now, typeof(IOffHook),
+                nameof(IOnHook.End))!.ToCallExpression(typeof(IOnHook));
+            return new FSMOutput(DateTime.Now, typeof(IOnHook),
                 transition, Array.Empty<object?>(), null);
         }
 

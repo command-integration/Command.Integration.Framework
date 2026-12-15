@@ -29,10 +29,6 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             IServiceBridgeContext context, FSMInput fsmInput)
         {
             ICommandClock clock = context.GetCommandClock();
-            var stateMap = context.GetResource<
-                Dictionary<Type, string>>()!;
-            var transitionMap = context.GetResource <
-                Dictionary<MethodCallExpression, string>>()!;
             return new FSMOutput(
                 clock.GetTime(),
                 fsmInput.State,
@@ -68,10 +64,7 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         public FSMOutput CreateTerminalState(
             IServiceBridgeContext context, Type terminalState)
         {
-            var stateInverseMap = context.GetResource<Func<string,Type>>()!;
             object? terminalObject = null;
-
-
 
             IServiceBridgeTerminal serviceBridgeTerminal = context.GetBridgeTerminal();
             if (terminalState == typeof(void))

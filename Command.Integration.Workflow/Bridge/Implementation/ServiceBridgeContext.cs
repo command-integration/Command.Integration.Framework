@@ -42,11 +42,6 @@ namespace Command.Integration.Workflow.Bridge.Implementation
             return environmentContext.GetModule<INameService>();
         }
 
-        public TResource? GetResource<TResource>()
-        {
-            return context.Current<TResource>();
-        }
-
         public IFSMInputHandler GetFSMInputHandler()
         {
             return fSMInputHandler;
@@ -55,14 +50,6 @@ namespace Command.Integration.Workflow.Bridge.Implementation
         public ITerminationHandler GetTerminationHandler()
         {
             return terminationHandler;
-        }
-
-        public void SetResource<TResource>(TResource resource)
-        {
-            if (!context.Write<Type, TResource>(resource))
-            {
-                context.Store(resource => typeof(TResource), resource);
-            }
         }
 
         public void SetCurrentTransition(MethodCallExpression transition)

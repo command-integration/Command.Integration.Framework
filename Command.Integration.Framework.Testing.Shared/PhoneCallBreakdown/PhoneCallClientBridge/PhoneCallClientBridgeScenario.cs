@@ -27,13 +27,14 @@ using Command.Integration.Environment.Extensions;
 using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine.Extensions;
 using Command.Integration.Validation.ExceptionBuilder.Implementation;
 using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using PhoneCallSample.PhoneCall.Implementation;
+using PhoneCallSample.Protocol;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneCallClientBridge
 {
@@ -81,9 +82,11 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         ),
                     (ConfigurationSetting setting) => setting is InterceptionGatewaySetting)
                 .AddServicePool<IServiceBridgeTerminal>(
-                    1, sp => [
+                    2, sp => [
                         (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
-                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>())
+                        implementation: sp.GetRequiredService<ValidationExceptionBuilder>()),
+                        (key: (object)ConfigurationConstants.PHONE_CALL,
+                        implementation: sp.GetRequiredService<CallService>())
                     ])
                 .RegisterSessionServices(services =>
                 {
@@ -91,14 +94,11 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                         .AddCoreDataContextServices()
                         .AddCoreBridgeBuilderServices()
                         .AddCoreBridgeServices()
-                        .AddTransient<ClientBridge>()
                         .AddCoreCallbackCoordinationServices()
                         .AddStateMachineServices()
                         .AddWorkflowServices()
-                        .AddSingleton<ServiceBridge>()
                         .AddExceptionalConditionServices()
-                        .AddEnvironment()
-                        .AddTransient<InterceptionGateway>();
+                        .AddEnvironment();
                 }).AddSessionFacades([])
 
                     .ApplyConfigurationAction(s =>
@@ -110,9 +110,9 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
 
             var nameService = _session.GetRequiredService<INameService>();
 
-            var protocolFingerprint = (Type[])[typeof(IOffHook), typeof(IRinging),
+            var protocolFingerprint = (Type[])[typeof(IOnHook), typeof(IOnHook), typeof(IRinging),
                 typeof(IConnected), typeof(IOnHold)];
-            var protocolId = nameService.CreateName(typeof(IOffHook), protocolFingerprint);
+            var protocolId = nameService.CreateName(typeof(IOnHook), protocolFingerprint);
             var clientId = nameService.CreateName(typeof(PhoneCallClientBridgeScenario));
 
             _phoneCallTestData = ["Callee", 75, "PhoneCall", protocolId, clientId];
@@ -159,8 +159,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown.PhoneC
                     .MuteMicrophone()
                     .PlaceOnHold()
                     .TakeOffHold()
-                    .UnmuteMicrophone().LeftMessage()
-                    .End();
+                    .HungUp();
             }
             catch (Exception e)
             {

@@ -33,7 +33,6 @@ using Command.Integration.Environment.Extensions;
 using Command.Integration.Environment.Gateway.Implementation;
 using Command.Integration.Environment.Pool;
 using Command.Integration.Environment.Sessions;
-using Command.Integration.Environment.TelephoneCallProtocolServices;
 using Command.Integration.StateMachine;
 using Command.Integration.StateMachine.Extensions;
 using Command.Integration.StateMachine.FiniteStateMachine;
@@ -42,7 +41,8 @@ using Command.Integration.Validation.Extensions;
 using Command.Integration.Workflow.Bridge.Implementation;
 using Command.Integration.Workflow.Extensions;
 using Microsoft.Extensions.DependencyInjection;
-using System.Linq.Expressions;
+using PhoneCallSample.PhoneCall;
+using PhoneCallSample.Protocol;
 
 namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
 {
@@ -52,7 +52,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
 
         private readonly ExecutionSession _session;
 
-        private IClientBridge _bridge;
+        private IClientBridge? _bridge;
         
         public PhoneCallMediationScenario()
         {
@@ -102,15 +102,12 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
                         .AddCoreDataContextServices()
                         .AddCoreBridgeBuilderServices()
                         .AddCoreBridgeServices()
-                        .AddTransient<ClientBridge>()
                         .AddCoreCallbackCoordinationServices()
                         .AddStateMachineServices()
                         .AddWorkflowServices()
-                        .AddSingleton<ServiceBridge>()
                         .AddExceptionalConditionServices()
-                        .AddEnvironment()
-                        .AddTransient<InterceptionGateway>();
-                }).AddSessionFacades([typeof(TransitionObserver)])
+                        .AddEnvironment();
+                }).AddSessionFacades([typeof(ICallService)])
 
                     .ApplyConfigurationAction(s =>
                     {
@@ -122,17 +119,17 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
             // computing protocolId
             var nameService = _session.GetRequiredService<INameService>();
             Type[] protocolFingerPrint = [
-                typeof(IOffHook), typeof(IRinging), typeof(IConnected), typeof(IOnHold)
+                typeof(IOnHook), typeof(IOffHook), typeof(IRinging), 
+                typeof(IConnected), typeof(IOnHold)
             ];
             var protocolId = nameService.CreateName(
-                typeof(IOffHook), protocolFingerPrint);
+                typeof(IOnHook), protocolFingerPrint);
             var clientId = nameService.CreateName(typeof(PhoneCallMediationScenario));
-
             _phoneCallPayload = ["Callee", 75, "PhoneCall", protocolId, clientId];
         }
 
         public ICommandClock Clock => _session.GetRequiredService<ICommandClock>();
-        public TransitionObserver Observer => _session.GetRequiredService<TransitionObserver>();
+        public ICallService callService => _session.GetRequiredService<ICallService>();
         private void BuildBridge()
         {
             // 1.   acquire an IBridgeBuilder service
@@ -148,14 +145,14 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
         public void Initialize()
         {
             BuildBridge();
-            _session.GetRequiredService<TransitionObserver>().Subscribe();
+            _session.GetRequiredService<ICallService>().Subscribe();
             var purpose = (string)_phoneCallPayload[2];
             var protocolId = (string)_phoneCallPayload[3];
             var clientId = (string)_phoneCallPayload[4];
             _bridge = _session.GetModule<IClientBridge>(clientId, protocolId);
         }
 
-        public void Execute()
+        public CallData Execute()
         {
 
             var callee = (string)_phoneCallPayload[0];
@@ -166,7 +163,7 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
             try
             {
 
-                _bridge.Start<IOffHook>()
+                return _bridge!.Start<IOffHook>()
                     .CallDialed(callee)
                     .CallConnected()
                     .SetVolume(volume)
@@ -174,18 +171,18 @@ namespace Command.Integration.Framework.Testing.Shared.PhoneCallBreakdown
                     .PlaceOnHold()
                     .TakeOffHold()
                     .UnmuteMicrophone()
-                    .LeftMessage()
-                    .End();
+                    .HungUp();
             }
             catch (Exception e)
             {
                 Console.WriteLine($"Scenario.Execute: {e.Message}");
+                throw;
             }
         }
 
         public void Dispose()
         {
-            //_session.Dispose();
+            _session.Dispose();
         }
     }
 }

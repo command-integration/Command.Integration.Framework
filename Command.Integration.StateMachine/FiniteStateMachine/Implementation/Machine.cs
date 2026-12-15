@@ -17,14 +17,21 @@ using System.Linq.Expressions;
 
 namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
 {
-    internal class Machine(IStateMachineContext context)
-        : IStateMachine
+    internal class Machine : IStateMachine, IStateEventRouter
     {
+        private readonly IStateMachineContext _context;
+        private readonly IStateEventRouter _router;
+        public Machine(IStateMachineContext context)
+        {
+            _context = context;
+            _router = new StateEventRouter(context);
+        }
+
         public Type? State
         {  
             get
             {
-                var data = context.GetMachineData()
+                var data = _context.GetMachineData()
                     ?? throw new InvalidOperationException(
                         "No data. Make sure Reset is called before any operations on " +
                         $"{nameof(IStateMachine)}.");
@@ -34,32 +41,37 @@ namespace Command.Integration.StateMachine.FiniteStateMachine.Implementation
 
         public bool CanFire(MethodCallExpression trigger, object?[] payload)
         {
-            ITransitionHandler handler = context.GetTransitionHandler();
-            return handler.CanFire(context, trigger, payload);
+            ITransitionHandler handler = _context.GetTransitionHandler();
+            return handler.CanFire(_context, trigger, payload);
         }
 
         public void Fire(MethodCallExpression trigger, object?[] payload)
         {
-            ITransitionHandler handler = context.GetTransitionHandler();
-            handler.Fire(context, trigger, payload);
+            ITransitionHandler handler = _context.GetTransitionHandler();
+            handler.Fire(_context, trigger, payload);
         }
 
         public void Guard(Func<bool>? guard)
         {
-            IMachineStateHandler handler = context.GetMachineSettingsHandler();
-            handler.SetGuard(context, guard);
+            IMachineStateHandler handler = _context.GetMachineSettingsHandler();
+            handler.SetGuard(_context, guard);
         }
 
         public void Guard(MethodCallExpression transition, Func<object?[], bool> guard)
         {
-            IMachineStateHandler handler = context.GetMachineSettingsHandler();
-            handler.SetGuard(context, transition, guard);
+            IMachineStateHandler handler = _context.GetMachineSettingsHandler();
+            handler.SetGuard(_context, transition, guard);
         }
 
         public void Reset(Type startState)
         {
-            var handler = context.GetMachineSettingsHandler();
-            handler.Reset(context,startState);
+            var handler = _context.GetMachineSettingsHandler();
+            handler.Reset(_context,startState);
+        }
+
+        public Type Route()
+        {
+            return _router.Route();
         }
     }
 }
