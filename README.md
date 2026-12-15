@@ -147,9 +147,9 @@ Use code with caution.
 
 🤝 Contributing & Sponsoring
 
-If this zero-emit, protocol-driven architecture helps solve complex decoupling or high-throughput workflow challenges in your .NET systems, consider supporting the project:
-• 💖 Become a GitHub Sponsor — Fund full-time development toward v1.0.0, NativeAOT verification, and NuGet distribution.
-• 📐 Explore the Architecture — Check out ARCHITECTURE.md and PhoneCallSample/ for full end-to-end reference implementations.
-• 🛠️ Contribute — See CONTRIBUTING.md to submit benchmarks, Roslyn analyzer rules, or issue reports.
+If this zero-emit, protocol-driven architecture helps solve complex decoupling or high-throughput workflow challenges in your .NET systems, consider supporting the project:  
+• 💖 Become a GitHub Sponsor — Fund full-time development toward v1.0.0, NativeAOT verification, and NuGet distribution.  
+• 📐 Explore the Architecture — Check out ARCHITECTURE.md and PhoneCallSample/ for full end-to-end reference implementations.  
+• 🛠️ Contribute — See CONTRIBUTING.md to submit benchmarks, Roslyn analyzer rules, or issue reports.  
 
 ---
