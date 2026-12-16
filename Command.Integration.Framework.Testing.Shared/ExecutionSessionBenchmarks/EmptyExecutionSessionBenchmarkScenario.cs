@@ -85,7 +85,7 @@ namespace Command.Integration.Framework.Testing.Shared.ExecutionSessionBenchmark
                         ),
                     (ConfigurationSetting setting) => setting is InterceptionGatewaySetting)
                 .AddServicePool<IServiceBridgeTerminal>(
-                    1, sp => [
+                    2, sp => [
                         (key: (object)ConfigurationConstants.EXCEPTION_BUILDER,
                         implementation: sp.GetRequiredService<ValidationExceptionBuilder>()),
                         (key: (object)ConfigurationConstants.PHONE_CALL,

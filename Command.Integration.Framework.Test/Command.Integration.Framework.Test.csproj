@@ -12,9 +12,6 @@
   <ItemGroup>
     <Compile Remove="BenchmarkTests\**" />
     <Compile Remove="CachingTest\**" />
-    <Compile Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
-    <Compile Remove="Command.Integration.Core\UnitTests\Mapping\**" />
-    <Compile Remove="Command.Integration\TestResources\**" />
     <Compile Remove="EnvironmentTests\**" />
     <Compile Remove="Explore\**" />
     <Compile Remove="FrameWorkTest\**" />
@@ -23,9 +20,6 @@
     <Compile Remove="ValidatorBuildValidationArgumentTests\**" />
     <EmbeddedResource Remove="BenchmarkTests\**" />
     <EmbeddedResource Remove="CachingTest\**" />
-    <EmbeddedResource Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
-    <EmbeddedResource Remove="Command.Integration.Core\UnitTests\Mapping\**" />
-    <EmbeddedResource Remove="Command.Integration\TestResources\**" />
     <EmbeddedResource Remove="EnvironmentTests\**" />
     <EmbeddedResource Remove="Explore\**" />
     <EmbeddedResource Remove="FrameWorkTest\**" />
@@ -34,9 +28,6 @@
     <EmbeddedResource Remove="ValidatorBuildValidationArgumentTests\**" />
     <None Remove="BenchmarkTests\**" />
     <None Remove="CachingTest\**" />
-    <None Remove="Command.Integration.Core\UnitTests\MappingFactory\**" />
-    <None Remove="Command.Integration.Core\UnitTests\Mapping\**" />
-    <None Remove="Command.Integration\TestResources\**" />
     <None Remove="EnvironmentTests\**" />
     <None Remove="Explore\**" />
     <None Remove="FrameWorkTest\**" />
@@ -46,14 +37,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Command.Integration\UnitTests\CommandDataTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\CommandTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\DataConsumerTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\DataSourceTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\ServiceBuilderTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\SignalFunctionTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\Workflow\StateConfiguratorTests.cs" />
-    <Compile Remove="Command.Integration\UnitTests\Workflow\StateEntryConfiguratorTests.cs" />
     <Compile Remove="TestDataSourceTest.cs" />
     <Compile Remove="TypeDescriptionFixture.cs" />
   </ItemGroup>
@@ -93,11 +76,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Command.Integration,StateMachine\Configuration\Implementation\" />
-    <Folder Include="Command.Integration,StateMachine\Machine\" />
-    <Folder Include="Command.Integration.Core\Fixtures\" />
-    <Folder Include="Command.Integration\IntegrationTests\" />
-    <Folder Include="Command.Integration\UnitTests\Workflow\" />
+    <Folder Include="Environment\" />
   </ItemGroup>
 
 </Project>
