@@ -146,6 +146,16 @@ public interface ICallService
 
 ---
 
+## Building & Running From Source  
+
+> *NuGet packages will be published starting with 'V1.0.0'. During the 'alpha' stabilization phase, clone and build directly from source using the .NET 10 SDK:*  
+
+```bash
+git clone 'https://github.com/command-integration/command.integration.framework
+cd Command.Integration.Framework
+dotnet test -c Release
+```
+
 ## 📈 Performance Benchmarks (`v1.0.0-alpha.3`)
 
 Benchmarked end-to-end on **.NET 10** using **BenchmarkDotNet** against the full `PhoneCallSample` domain workflow—exercising `ExecutionSession` facade lookup, `ServicePool` leasing, `ClientBridge` fluent state transitions, `ServiceBridge` workflow routing, `CallbackCoordinator` event dispatch, and `ISubscriptionEnvelopeProxy` runtime validation interception (**zero mocks or simulators**).
