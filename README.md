@@ -27,8 +27,8 @@ flowchart LR
 
     subgraph Module Boundary
         Facade["Façade<br/><i>ref: OperationHandler</i>"]
-        Context["ModuleContext"]
         Handler["OperationHandler<br/><i>ref: ModuleContext, Another Module</i>"]
+        Context["ModuleContext"]
     end
 
     %% Control & Data Flow (Solid)
@@ -69,6 +69,12 @@ Model your business protocol using pure C# interfaces—zero framework attribute
 
 ```csharp
 // 1. Define Pure Protocol States (Roslyn generates *StaticProxy tokens automatically)
+
+public interface IOnHook : IState
+{
+    IOffHook DialTone();
+}
+
 public interface IOffHook : IState
 {
     IRinging CallDialed(string callee);
@@ -85,6 +91,12 @@ public interface IConnected : IState
     IConnected MuteMicrophone();
     IOnHold PlaceOnHold();
     CallData HungUp(); // Terminal transition returning domain payload
+}
+
+public interface IOnHold : IState
+{
+    IConnected TakeOffHold();
+    void PhoneHurledAgainstWall();
 }
 
 // 2. Define Declarative AOP Validation on Downstream Modules
@@ -113,6 +125,23 @@ CallData summary = clientBridge.Start<IOffHook>()
     .PlaceOnHold()
     .TakeOffHold()
     .HungUp();
+
+// 3. Define the phone call service. 
+public interface ICallService
+{
+    void Dial(string callee);
+    void Connect();
+    void HangUp();
+    void SetVolume(int volume);
+    void Mute();
+    void Unmute();
+    void Subscribe();
+}
+
+// 4. Implement the desired application. In the demo PhoneCall application the service 
+// produces the call data (callee, duration) whit it sends to a companion ISubscription 
+// module
+
 ```
 
 ---
@@ -147,9 +176,9 @@ Use code with caution.
 
 🤝 Contributing & Sponsoring
 
-If this zero-emit, protocol-driven architecture helps solve complex decoupling or high-throughput workflow challenges in your .NET systems, consider supporting the project:
-• 💖 Become a GitHub Sponsor — Fund full-time development toward v1.0.0, NativeAOT verification, and NuGet distribution.
-• 📐 Explore the Architecture — Check out ARCHITECTURE.md and PhoneCallSample/ for full end-to-end reference implementations.
-• 🛠️ Contribute — See CONTRIBUTING.md to submit benchmarks, Roslyn analyzer rules, or issue reports.
+If this zero-emit, protocol-driven architecture helps solve complex decoupling or high-throughput workflow challenges in your .NET systems, consider supporting the project:  
+• 💖 Become a GitHub Sponsor — Fund full-time development toward v1.0.0, NativeAOT verification, and NuGet distribution.  
+• 📐 Explore the Architecture — Read our [Technical Overview](TechnicalOverview.md) and PhoneCallSample/ for full end-to-end reference implementations.  
+• 🛠️ Contribute — See CONTRIBUTING.md to submit benchmarks, Roslyn analyzer rules, or issue reports.  
 
 ---

@@ -1,51 +1,88 @@
-﻿# 1 . Framework Objective
-The primary objective of the Command.Integration.Framework is to provide a robust and scalable framework for integrating various domain specific 
-services. The framework aims to facilitate seamless communication and coordination between different components while each operates within a confined 
-domain context, referred to as environment, unaware of the existence of the components it interacts with. The aim is to reduce complexity to the benefit 
-of the developer of the client system. The developer, at each stage of the development process will be concerned with how the component at hand will 
-interact with its environment. Command.Integration.Framework, playing the role of the environment, collaborates with the target component to produce,
-on behalf of the client the desired outcome.  
-To achieve the primary objective the framework needs to address the following concerns:  
-- ensure reliable and transparently maintained state of the component
-- ensure concerns associated with deployment environment never spills over client components. This  means client components are not aware of anything 
-that happens in the deployment environment. The only thing that determines the outcome of client's operation are the operation's payload and the state 
-of the component.
+﻿# Command.Integration.Framework — Technical Overview (`v1.0.0-alpha.3`)  
 
-## The Boundary Requirements
+## 1 . Framework Objective
+The primary objective of **Command.Integration.Framework** is to provide a robust, zero-emit, and scalable platform for integrating domain-specific services. The framework facilitates seamless coordination between independent components while each operates within a confined domain context—referred to as its **Environment**—completely unaware of the concrete components it interacts with.
 
-To successfully operate within this isolated environment, every module is strictly bound to three structural rules:
-• Single Point of Entry: All operations entering the module must pass through a single gateway.
-• Single Point of Exit: All communication from the module to the outside environment must flow through a single gateway.
-• Single, Isolated Point of State Change: The point where module state changes must be completely dedicated and hidden from the outside world.
+By isolating infrastructure mechanics from domain logic, the developer of a client system focuses purely on how a component models its domain rules and interacts with its contract boundaries. **Command.Integration.Framework**, acting as the runtime environment, orchestrates execution, contract validation, state isolation, and protocol mediation on the client's behalf.
 
-# 2. Core Architectural Components & Responsibilities
+To achieve this objective, the framework enforces two foundational guarantees:
+* **Reliable, Transparent State Isolation:** Module state is managed deterministically within isolated context boundaries without leaking persistence or lifecycle mechanics into domain code.
+* **Zero Deployment Environment Spillover:** Client components remain agnostic to deployment, pooling, proxy interception, and routing topologies. The outcome of any client operation is determined solely by its input payload and the current state of the module.
 
-The framework maintains the module's world through three primary structural elements defined by the module:
+### The Three Structural Boundary Rules
 
-## A. The Module Context
+To operate safely within this isolated environment, every module is strictly bound to three architectural invariants:
+1. **Single Point of Entry:** All operations entering a module must pass through a single gateway (**The Façade**).
+2. **Single Point of Exit:** All communication from a module to the outside environment must flow through a single gateway (**Operation Handlers** $\rightarrow$ **`IEnvironmentContext`**).
+3. **Single, Isolated Point of State Change:** All mutations to module state are encapsulated within a dedicated state guardian (**The Module Context**), hidden from external callers.
 
-The Context is the primary structural element, the state guardian, and the exact point where the framework hooks into the module. It acts as an agent and a facade to give handlers access to primary operations on state data.
-• In-Memory State Operations (IContext): The module context defines a dependency on the framework’s IContext interface, forwarding all state persistence, consistency, recovery, and atomic rollback/commit operations to it. State management functions are entirely confined to an in-memory representation.
-• External Dependency Resolution (IEnvironmentContext): When a module needs to invoke an external operation hosted by another module's façade, it requests its own context to resolve that interface.
-• The Environment Pipeline: The context passes this request to the framework's IEnvironmentContext. Under the right configuration conditions, this service wraps the target module with a pipeline of proxies, allowing the framework to intervene and track the active Execution Cascade through the system's execution graph.
-• Temporary Handler Resolution: Currently, the context coordinates with the standard .NET DI Service Provider to resolve modular handler elements. This is a temporary configuration. When the framework is ready to manage the complete lifecycle of modules and their structural elements, this dependency will be replaced by an explicit framework interface, or the role of IEnvironmentContext will be extended to cover it.
+---
 
-## B. The Module Façade
+## 2. Core Architectural Components & Responsibilities
 
-The Façade is the module's single point of entry from the outside world.
-• Payload & State Inspection: Its sole structural responsibility is to inspect the incoming operation payload and the current state of the module.
-• Handler Routing: Based on that inspection, it determines exactly which internal handler should process the requested operation.
+The framework governs a module's execution boundary through three primary structural elements, complemented by pure protocol abstractions (`IState`) for cross-module session workflows:
 
-## C. The Module Handlers
+```mermaid
+flowchart LR
+    Caller([Client / Caller])
+    AnotherModule[External Module Façade]
+    Framework([Framework / ExecutionSession])
 
-Handlers are the atomic behavioral execution units of the module, responsible for performing specific operations.
-• Nodes of the Execution Graph: Structurally, handlers represent the definitive nodes of the system's execution graph.
-• Framework Interception: While currently resolved via the temporary DI setup, handlers are architecturally positioned to be intercepted directly by the framework. This allows the framework to dynamically govern control flow, manage lifecycle footprints, and orchestrate complex business logic directly at the node level.
+    subgraph Module Boundary
+        Facade["Façade (IModule)<br/><i>ref: OperationHandler</i>"]
+        Context["ModuleContext"]
+        Handler["OperationHandler (IOperationHandler)<br/><i>ref: ModuleContext, External Façade</i>"]
+    end
 
-# 3. Framework Environment Responsibilities
+    %% Control & Data Flow (Solid)
+    Caller -->|Control / Data| Facade
+    Facade -->|Control / Data| Handler
+    Handler -->|Control / Data| AnotherModule
+    Handler -->|State / Resource Access| Context
 
-While the module remains agnostic inside its context, the framework operates behind the scenes to maintain this illusion through four major duties:
-1. Manage Modular State: Ensuring multi-module operations are entirely atomic (permanently committing state changes on success, or rolling them back completely on failure). When fully realized, the in-memory representation will act as a transient operational footprint of the state, discarded entirely as soon as the active Execution Cascade completes.
-2. Provide Access to External Functions: Isolating interface calls from physical implementations, allowing client modules to interact with external dependencies as if they were simple internal handlers.
-3. Track Execution Cascades: Mapping and tracking active paths within the system's directional execution graph. An Execution Cascade represents the entire path initiated by the system client's first handler. From there, it follows a cascading flow of subsequent handlers to the final node. This control flow is non-linear; it can branch into multiple pathways sequentially now, and will ultimately execute asynchronously.
-4. Manage Module Lifecycles: Creating and destroying modules dynamically based on active execution paths to satisfy the environmental resource constraints of the system's memory footprint.
+    %% Implementation Object Resolution (Dashed)
+    Context -.->|Resolves| Facade
+    Context -.->|Resolves| Handler
+    Framework -.->|Resolves & Pools| Context
+```
+
+> **Legend:** **Solid arrows (`→`)** represent runtime control and data flow; **dashed arrows (`⇢`)** represent dependency and implementation object resolution.
+
+### A. The Module Context (`IModuleContext`)
+The Module Context is the primary structural element, the state guardian, and the exact boundary where the framework hooks into a module. It acts as both an agent and an internal service gateway giving handlers controlled access to state and external dependencies:
+* **In-Memory State Operations (`IContext`):** The Module Context delegates state storage, isolation, and lifecycle resets to the framework's transient `IContext` abstraction, confining state mutations to a controlled in-memory boundary.
+* **External Dependency Resolution (`IEnvironmentContext`):** When a module needs to invoke an external capability hosted by another module's Façade, it requests that interface through its Module Context rather than referencing concrete types.
+* **The Environment Pipeline (`ExecutionSession` & `EnvelopeProxy`):** `IEnvironmentContext`—implemented by `ExecutionSession`—resolves external façades from an isolated micro-provider (`SessionServiceCollection`). When interception rules are configured for a target type, `ExecutionSession` wraps it in a **compile-time Roslyn-generated `EnvelopeProxy`** backed by a pooled `InterceptionGateway` without runtime IL emit.
+* **Handler & Lifecycle Resolution:** `ExecutionSession` coordinates pre-warmed stateless façades (`~1.78 µs` resolution) alongside `ServicePool` keyed leases (`SessionLeaseKey`) for stateful bridges and gateways, decoupling module composition from global container state.
+
+### B. The Module Façade (`IModule`)
+The Façade is the module's single point of entry from the outside world:
+* **Concrete Contract Boundary:** Implemented by the module to expose its public operations (`IModule`) to external callers and downstream modules.
+* **Handler Routing:** Inspects incoming operation payloads and current module state to route execution to the appropriate internal Operation Handler.
+* **Contract Enforcement via Façade Interception:** Interception on `IModule` façades is dedicated to **contract enforcement**—such as validating input preconditions via declarative `IModuleValidationRule<TModule>` rules compiled during session priming.
+
+### C. Operation Handlers (`IOperationHandler`)
+Operation Handlers are the atomic behavioral execution units and state mutators of a module:
+* **Nodes of the Execution Graph:** Structurally, Operation Handlers represent the active execution nodes and intra-modular links that compose higher-level application functions.
+* **Cascade Sequencing & Atomic State Governance:** Unlike `IModule` façades (which enforce external contracts), interception on `IOperationHandler` is strictly concerned with **sequencing the execution cascade** and governing **atomic state mutations**—both directly at the modular state level and indirectly across composite application-level functions.
+
+### D. Pure Protocol Abstractions (`IState`)
+* **Targetless Protocol Contracts:** `IState` interfaces live exclusively inside protocol definitions (`ClientBridge` $\leftrightarrow$ `ServiceBridge`) and are **never implemented by concrete module classes**.
+* **Compile-Time Targetless Proxies:** Roslyn's `StateProxyGenerator` synthesizes targetless `*StaticProxy` implementations for every `IState` interface at compile time, enabling strongly-typed fluent state transitions without concrete target instances or runtime dynamic proxy emit.
+
+---
+
+## 3. Framework Environment Responsibilities
+
+While each module remains isolated inside its context boundary, **Command.Integration.Framework** orchestrates four core runtime responsibilities:
+
+1. **Manage Modular State (`IContext` & `ExecutionSession`):**
+   * Isolates per-execution state in transient `IContext` instances and pre-warms compiled validation conditions (`ExceptionalConditionPool`) during session initialization.
+   * *`v1.0.0` Evolution:* Full transactional state management enabling atomic multi-module commit on success and deterministic rollback/compaction upon execution cascade completion.
+2. **Provide Decoupled Access to External Functions:**
+   * Isolates interface contracts from physical implementations through `ExecutionSession` micro-providers and protocol-driven bridges (`ClientBridge` $\leftrightarrow$ `ServiceBridge`), allowing client modules to drive stateful workflows via targetless `IState` protocols without referencing service implementations.
+3. **Track Execution Cascades:**
+   * Maps and mediates active execution paths across `IOperationHandler` nodes—supporting linear **Composite Function Chains**, non-linear **Event-Driven Cascades** (`CallbackCoordinator`), and stateful **Protocol-Driven Sessions** (`StateMachine`).
+   * *`v1.0.0` Evolution:* Native `ValueTask`/`Task` asynchronous cascade execution and cancellation propagation.
+4. **Manage Module Lifecycles & Pooling (`ServicePool`):**
+   * Pre-warms stateless façades once per session and manages stateful, high-cost components (`ClientBridge`, `InterceptionGateway`, `ServiceBridge`) via keyed `ServicePool` leases (`SessionLeaseKey`) to minimize allocations and eliminate Gen1/Gen2 GC pressure on hot paths.
