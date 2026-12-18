@@ -83,7 +83,7 @@ $$F(x, S_t) \longrightarrow (y, S_{t+1}, \mathcal{T})$$
 * **$x$ (Input Payload):** Domain arguments delivered to the Entry Module Façade.  
 * **$S_t$ (Pre-Execution State):** The consistent snapshot of modular state accessible via `IContext` at session entry.  
 * **$y$ (Immediate Output):** The return value, domain artifact, or `void` completion signal returned to the external actor.  
-* **$S_{t+1}$ (Post-Execution State):** Mutated state committed atomically upon completion—persisting into the environment and shaping subsequent Application Functions ($F'(x', S_{t+1})$).  
+* **$S_{t+1}$ (Post-Execution State):** Mutated state committed atomically upon completion—persisting into the environment and shaping subsequent Application Functions ($`F'(x', S_{t+1})`$).  
 * **$\mathcal{T}$ (Transactional Certificate Chain):** An immutable, causally ordered ledger of **Transactional Certificates** minted during the Execution Cascade—proving that every business milestone obeyed declarative domain policies and capturing the verifiable audit trail of the function.  
 
 #### Four Defining Properties
