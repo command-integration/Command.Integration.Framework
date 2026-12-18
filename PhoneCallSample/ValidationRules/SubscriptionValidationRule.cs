@@ -23,7 +23,7 @@ using System.Reflection;
 
 namespace PhoneCallSample.ValidationRules
 {
-    internal class SubscriptionValidationRule
+    public class SubscriptionValidationRule
         : ModuleValidationRuleBase<ISubscription>
     {
         public override IEnumerable<ConfigurationData> Create(IConfigurationContext context)

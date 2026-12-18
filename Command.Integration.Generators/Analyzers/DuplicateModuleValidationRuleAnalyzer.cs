@@ -33,9 +33,16 @@ namespace Command.Integration.Generators.Analyzers
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
 
-            context.RegisterCompilationStartAction(compilationContext =>
+            context.RegisterSymbolAction(symbolContext =>
             {
-                INamedTypeSymbol? openValidationRuleSymbol = compilationContext.Compilation
+                if(symbolContext.Symbol is not INamedTypeSymbol classSymbol ||
+                    classSymbol.TypeKind != TypeKind.Class ||
+                    classSymbol.IsAbstract)
+                {
+                    return;
+                }
+
+                INamedTypeSymbol? openValidationRuleSymbol = symbolContext.Compilation
                     .GetTypeByMetadataName(ValidationRuleInterfaceMetadataName);
 
                 if (openValidationRuleSymbol is null)
@@ -43,66 +50,79 @@ namespace Command.Integration.Generators.Analyzers
                     return;
                 }
 
-                var discoveredRules = new ConcurrentBag<(INamedTypeSymbol TargetFacade, INamedTypeSymbol RuleClass)>();
-
-                compilationContext.RegisterSymbolAction(symbolContext =>
+                // Find all IModule facades targeted by this class
+                var targetFacades = classSymbol.AllInterfaces
+                    .Where(iface => iface.IsGenericType &&
+                                    SymbolEqualityComparer.Default.Equals(iface.OriginalDefinition, openValidationRuleSymbol) &&
+                                    iface.TypeArguments.Length == 1 &&
+                                    iface.TypeArguments[0] is INamedTypeSymbol)
+                    .Select(iface => (INamedTypeSymbol)iface.TypeArguments[0])
+                    .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
+                    .ToList();
+                
+                if (targetFacades.Count == 0)
                 {
-                    if (symbolContext.Symbol is not INamedTypeSymbol classSymbol ||
-                        classSymbol.TypeKind != TypeKind.Class ||
-                        classSymbol.IsAbstract)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
-                    foreach (INamedTypeSymbol iface in classSymbol.AllInterfaces)
+                // Collect all concrete IModuleValidationRule<T> classes in the current assembly
+                var allRuleClasses = new List<(INamedTypeSymbol TargetFacade, INamedTypeSymbol RuleClass)>();
+                CollectRuleClasses(symbolContext.Compilation.Assembly.GlobalNamespace, openValidationRuleSymbol, allRuleClasses);
+
+                foreach (INamedTypeSymbol targetFacade in targetFacades)
+                {
+                    var matchingClasses = allRuleClasses
+                        .Where(entry => SymbolEqualityComparer.Default.Equals(entry.TargetFacade, targetFacade))
+                        .Select(entry => entry.RuleClass)
+                        .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
+                        .OrderBy(c => c.ToDisplayString())
+                        .ToList();
+
+                    if (matchingClasses.Count > 1 &&
+                        !SymbolEqualityComparer.Default.Equals(matchingClasses[0], classSymbol))
+                    {
+                        Location? location = classSymbol.Locations.FirstOrDefault(loc => loc.IsInSource);
+                        if (location is not null)
+                        {
+                            symbolContext.ReportDiagnostic(Diagnostic.Create(
+                                DiagnosticDescriptors.DuplicateModuleValidationRule,
+                                location,
+                                targetFacade.Name,
+                                matchingClasses[0].Name,
+                                classSymbol.Name));
+                        }
+                    }
+                }
+            }, SymbolKind.NamedType);
+        }
+
+        private static void CollectRuleClasses(
+            INamespaceSymbol ns,
+            INamedTypeSymbol openValidationRuleSymbol,
+            List<(INamedTypeSymbol TargetFacade, INamedTypeSymbol RuleClass)> results)
+        {
+            foreach (INamedTypeSymbol type in ns.GetTypeMembers())
+            {
+                if (type.TypeKind == TypeKind.Class && !type.IsAbstract)
+                {
+                    foreach (INamedTypeSymbol iface in type.AllInterfaces)
                     {
                         if (iface.IsGenericType &&
                             SymbolEqualityComparer.Default.Equals(iface.OriginalDefinition, openValidationRuleSymbol) &&
                             iface.TypeArguments.Length == 1 &&
                             iface.TypeArguments[0] is INamedTypeSymbol targetFacade)
                         {
-                            discoveredRules.Add((targetFacade, classSymbol));
+                            results.Add((targetFacade, type));
                         }
                     }
-                }, SymbolKind.NamedType);
+                }
+            }
 
-                compilationContext.RegisterCompilationEndAction(endContext =>
-                {
-                    var groupedByFacade = discoveredRules
-                        .GroupBy(entry => entry.TargetFacade, SymbolEqualityComparer.Default);
-
-                    foreach (var group in groupedByFacade)
-                    {
-                        var implementations = group
-                            .Select(g => g.RuleClass)
-                            .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
-                            .OrderBy(c => c.ToDisplayString())
-                            .ToList();
-
-                        if (implementations.Count <= 1)
-                        {
-                            continue;
-                        }
-
-                        INamedTypeSymbol primary = implementations[0];
-                        string facadeName = group.Key!.Name;
-
-                        foreach (INamedTypeSymbol duplicate in implementations.Skip(1))
-                        {
-                            Location? location = duplicate.Locations.FirstOrDefault(loc => loc.IsInSource);
-                            if (location is not null)
-                            {
-                                endContext.ReportDiagnostic(Diagnostic.Create(
-                                    DiagnosticDescriptors.DuplicateModuleValidationRule,
-                                    location,
-                                    facadeName,
-                                    primary.Name,
-                                    duplicate.Name));
-                            }
-                        }
-                    }
-                });
-            });
+            foreach (INamespaceSymbol childNs in ns.GetNamespaceMembers())
+            {
+                CollectRuleClasses(childNs, openValidationRuleSymbol, results);
+            }
         }
+
     }
 }
